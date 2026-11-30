@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14112b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quiz Hebdo">
+<title>Quiz Hebdo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#14112b; --bg2:#1d1840; --panel:#241e4d; --line:#3a3270;
+  --text:#fff; --muted:#b8b1e3; --accent:#ffcc33; --ok:#2fd27f; --ko:#ff5a6a;
+  --c0:#e5484d; --c1:#3e7bfa; --c2:#f0a020; --c3:#22a96b; --c4:#6b5fa8;
+  --l1:#7be3a8; --l2:#ffcc33; --l3:#ff8a65; --r:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:radial-gradient(1000px 600px at 80% -10%,#3b2a8a 0%,transparent 60%),radial-gradient(800px 500px at -10% 110%,#2a1c66 0%,transparent 55%),var(--bg);
+  color:var(--text);font-family:"Fredoka",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+button,input{font:inherit;color:inherit}
+#app{min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:560px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.center{flex:1;justify-content:center;align-items:center;text-align:center}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.logo{font-weight:700;font-size:44px;letter-spacing:-1px;line-height:1}
+.logo span{color:var(--accent);margin-left:.12em}
+.logo.sm{font-size:24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:20px}
+.card h3{font-size:16px;color:var(--muted);font-weight:500}
+.lead{font-size:20px;line-height:1.35}
+label{display:flex;flex-direction:column;gap:6px;font-weight:500;color:var(--muted);font-size:15px;text-align:left}
+input{background:var(--bg2);border:2px solid var(--line);border-radius:12px;padding:12px;font-size:18px;color:var(--text);outline:none;width:100%}
+input:focus{border-color:var(--accent)}
+.pin{letter-spacing:.5em;text-align:center;font-weight:700}
+.btn{background:var(--accent);color:#1b1433;border:0;border-radius:14px;padding:14px 20px;font-weight:700;font-size:19px;cursor:pointer;box-shadow:0 5px 0 #c89a10;transition:transform .08s,box-shadow .08s,opacity .2s;width:100%}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c89a10}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--text);border:2px solid var(--line);box-shadow:none}
+.btn small{display:block;font-weight:500;font-size:14px;opacity:.75}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg2);padding:5px;border-radius:14px}
+.tabs button{border:0;background:transparent;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:var(--accent);color:#1b1433}
+.err{color:var(--ko);font-weight:500}
+.spinner{width:46px;height:46px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.big-emoji{font-size:60px;line-height:1}
+.pill{background:var(--accent);color:#1b1433;font-weight:700;border-radius:999px;padding:3px 12px;font-size:14px;white-space:nowrap}
+.lvl{font-weight:700;white-space:nowrap}
+.lvl.l1{color:var(--l1)}.lvl.l2{color:var(--l2)}.lvl.l3{color:var(--l3)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000d;padding:10px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:90vw;text-align:center}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{background:var(--bg2);border-radius:12px;padding:8px 12px;font-size:15px}
+.stat b{color:var(--accent)}
+details summary{cursor:pointer;font-weight:600}
+.rules{display:flex;flex-direction:column;gap:7px;font-size:15px;line-height:1.4;margin-top:10px}
+.rules b{color:var(--accent)}
+.navrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.navrow button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer}
+.navrow button[disabled]{opacity:.3}
+/* question */
+.pq{flex:1;display:flex;flex-direction:column;padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:10px;max-width:560px;width:100%;margin:0 auto}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.timer{min-width:44px;height:44px;border-radius:50%;background:var(--accent);color:#1b1433;font-weight:700;font-size:21px;display:grid;place-items:center}
+.timer.low{background:var(--ko);color:#fff}
+.tbar{height:8px;background:var(--bg2);border-radius:99px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--accent);width:100%}
+.pqtext{font-size:20px;line-height:1.3;font-weight:500;text-align:center;padding:6px 4px}
+.bonbar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bon{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:9px 2px;font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer;color:var(--text)}
+.bon.on{background:var(--accent);border-color:var(--accent);color:#1b1433}
+.bon[disabled]:not(.on){opacity:.35;cursor:not-allowed}
+.bonleft{text-align:center;font-size:13px;color:var(--muted)}
+.note{text-align:center;color:var(--accent);font-weight:600;font-size:15px}
+.pgrid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px;min-height:44vh}
+.pgrid.five{grid-template-rows:1fr 1fr auto;grid-auto-rows:auto}
+.pbtn{border:0;border-radius:var(--r);font-size:18px;font-weight:600;color:#fff;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 6px 0 #0005;line-height:1.2;text-align:center;word-break:break-word;transition:opacity .3s}
+.pbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #0005}
+.pbtn .shape{font-size:28px}
+.c0{background:var(--c0)}.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4)}
+.pbtn.c4{grid-column:1/-1;flex-direction:row;padding:16px 12px}
+.pbtn.c4 .shape{font-size:20px}
+.pbtn.gone{opacity:.12;pointer-events:none;box-shadow:none}
+.overlay{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.overlay .card{max-width:420px;width:100%;max-height:85vh;overflow:auto;text-align:center}
+.chosen{border-radius:var(--r);padding:18px;font-size:20px;font-weight:600;width:100%}
+/* résultats */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin-top:6px}
+.pod{display:flex;flex-direction:column;align-items:center;gap:6px;width:31%}
+.pod .nm{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .ps{color:var(--muted);font-size:14px}
+.pod .blk{width:100%;border-radius:12px 12px 0 0;display:grid;place-items:center;font-size:30px;font-weight:700;color:#1b1433}
+.pod.p1 .blk{height:120px;background:var(--accent)}
+.pod.p2 .blk{height:86px;background:#c9cbe0}
+.pod.p3 .blk{height:60px;background:#d58b4f}
+.board{list-style:none;display:flex;flex-direction:column;gap:6px}
+.board li{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;background:var(--bg2);border-radius:12px;padding:10px 12px}
+.board li.me{outline:2px solid var(--accent)}
+.board .rk{font-weight:700;color:var(--accent)}
+.board .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .nm small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.board .sc{font-weight:700;text-align:right}
+.qrec{list-style:none;display:flex;flex-direction:column;gap:8px}
+.qrec li{background:var(--bg2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:15px;border-left:5px solid var(--line)}
+.qrec li.good{border-left-color:var(--ok)}.qrec li.bad{border-left-color:var(--ko)}
+.qrec .qt{font-weight:600}
+.qrec .meta{color:var(--muted);font-size:13px}
+.events{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.events li{background:var(--bg2);border-radius:10px;padding:8px 12px}
+.badge{font-size:15px}
+.duelcard{border-color:var(--accent);text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* =====================================================================
+   CONFIGURATION — à remplir avec les infos de ton projet Supabase
+   (Supabase > Project Settings > API Keys / Data API)
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: "https://jiwtnquandhoonfjngpk.supabase.co/rest/v1/",
+  SUPABASE_KEY: "sb_publishable_zB4-NJUeaNDSzYBud-3rew_k0q10Or_"
+};
+
+/* ===================================================================== */
+const SHAPES = ["▲","◆","●","■","✕"];
+const LEVELS = {1:{label:"Facile",stars:"★"},2:{label:"Moyen",stars:"★★"},3:{label:"Difficile",stars:"★★★"}};
+const BONUS = {x2:"×2", fifty:"50/50", steal:"🦹 Vol", invis:"👻 Invis.", duel:"⚔️ Duel"};
+const TZ = "Europe/Paris";
+const $app = document.getElementById("app");
+const S = { token:null, pseudo:"", st:null, q:null, busy:false, stealOpen:false, duelPick:false, end:0, cd:null, tab:"login" };
+
+/* ---------- utilitaires ---------- */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pts = n => n + " pt" + (Math.abs(n) > 1 ? "s" : "");
+const ord = n => n === 1 ? "1er" : n + "e";
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} }
+};
+function render(html){ $app.innerHTML = html; window.scrollTo(0,0); }
+function toast(msg){ const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
+function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+function loading(text = "Chargement…"){ render(`<main class="wrap center"><div class="spinner"></div><p class="muted">${esc(text)}</p></main>`); }
+const fmtDate = (iso, opts) => new Intl.DateTimeFormat("fr-FR", {timeZone:TZ, ...opts}).format(new Date(iso));
+const dayHour = iso => fmtDate(iso, {weekday:"long", hour:"2-digit", minute:"2-digit"}).replace(":", "h");
+const weekLabel = d => "Semaine du " + fmtDate(d + "T12:00:00Z", {day:"numeric", month:"long"});
+const monthLabel = d => { const s = fmtDate(d + "T12:00:00Z", {month:"long", year:"numeric"}); return s.charAt(0).toUpperCase() + s.slice(1); };
+function until(iso){
+  let s = Math.max(0, (new Date(iso) - Date.now()) / 1000);
+  const d = Math.floor(s / 86400); s -= d * 86400;
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60);
+  return d ? `${d} j ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+}
+
+/* ---------- appels serveur ---------- */
+async function rpc(fn, body = {}){
+  const headers = {"apikey": CONFIG.SUPABASE_KEY, "Content-Type": "application/json"};
+  if(!CONFIG.SUPABASE_KEY.startsWith("sb_")) headers.Authorization = "Bearer " + CONFIG.SUPABASE_KEY;
+  let res;
+  try{
+    res = await fetch(CONFIG.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {method:"POST", headers, body:JSON.stringify(body)});
+  }catch(e){ throw new Error("Pas de connexion internet. Réessaie."); }
+  const data = await res.json().catch(() => null);
+  if(!res.ok){
+    if(data && data.hint === "AUTH"){ logout(); throw new Error(data.message); }
+    throw new Error((data && data.message) || "Erreur serveur (" + res.status + ").");
+  }
+  return data;
+}
+
+/* =====================================================================
+   CONNEXION
+   ===================================================================== */
+function loginScreen(err = ""){
+  const reg = S.tab === "register";
+  render(`<main class="wrap center">
+    <div class="logo">Quiz<span>Hebdo</span></div>
+    <p class="muted">10 questions chaque semaine, entre copains.</p>
+    <div class="card" style="width:100%">
+      <div class="tabs"><button class="${reg?"":"on"}" data-act="tab" data-v="login">Se connecter</button><button class="${reg?"on":""}" data-act="tab" data-v="register">Créer mon compte</button></div>
+      <form id="f" style="display:flex;flex-direction:column;gap:12px" autocomplete="off">
+        <label>Pseudo<input id="fp" maxlength="16" spellcheck="false" value="${esc(store.get("qh_pseudo") || "")}" required></label>
+        <label>Code PIN (4 chiffres)<input id="fpin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+        ${reg ? `<label>Code d'invitation<input id="fcode" spellcheck="false" autocapitalize="characters" placeholder="donné par l'organisateur"></label>` : ""}
+        ${err ? `<p class="err">${esc(err)}</p>` : ""}
+        <button class="btn" type="submit">${reg ? "Créer mon compte" : "Entrer"}</button>
+      </form>
+      ${reg ? `<p class="muted small">Retiens bien ton code PIN : il te servira sur un autre téléphone.</p>` : ""}
+    </div>
+  </main>`);
+  document.getElementById("f").addEventListener("submit", async e => {
+    e.preventDefault();
+    if(S.busy) return;
+    const pseudo = document.getElementById("fp").value, pin = document.getElementById("fpin").value;
+    const code = reg ? document.getElementById("fcode").value : null;
+    S.busy = true;
+    try{
+      const r = reg ? await rpc("qz_register", {p_pseudo:pseudo, p_pin:pin, p_code:code}) : await rpc("qz_login", {p_pseudo:pseudo, p_pin:pin});
+      S.busy = false;
+      if(r.error) return loginScreen(r.error);
+      S.token = r.token; S.pseudo = r.pseudo;
+      store.set("qh_token", r.token); store.set("qh_pseudo", r.pseudo);
+      home();
+    }catch(err){ S.busy = false; loginScreen(err.message); }
+  });
+}
+function logout(){ S.token = null; store.set("qh_token", null); clearInterval(S.cd); }
+
+/* =====================================================================
+   ACCUEIL
+   ===================================================================== */
+async function home(){
+  clearInterval(S.cd); S.q = null; S.duelPick = false;
+  loading();
+  try{ S.st = await rpc("qz_state", {p_token:S.token}); }
+  catch(e){ return S.token ? errorScreen(e.message) : loginScreen(e.message); }
+  homeRender();
+}
+function homeRender(){
+  const st = S.st, w = st.week, pr = st.progress, total = w.total || 10;
+  const open = w.status === "open";
+  const canDuel = open && st.bonus_left > 0 && !(st.bonus_used || []).includes("duel") && st.others.length;
+  S.pseudo = st.me.pseudo;
+  let main = "";
+  if(!w.total){
+    main = `<p class="lead">Pas de questions cette semaine 😕</p><p class="muted">La banque de questions est vide : préviens l'organisateur.</p>`;
+  } else if(w.status === "soon"){
+    main = `<div class="big-emoji">⏳</div><p class="lead">Le quiz ouvre ${esc(dayHour(w.opens_at))}.</p><p class="muted">Dans ${until(w.opens_at)}.</p>`;
+  } else if(w.status === "closed"){
+    main = `<div class="big-emoji">🏁</div><p class="lead">Le quiz de la semaine est terminé.</p>
+      <p class="muted">Prochain quiz ${esc(dayHour(st.next_opens_at))}, dans ${until(st.next_opens_at)}.</p>
+      <button class="btn" data-act="results">Voir les résultats</button>`;
+  } else if(pr.done >= total){
+    main = `<div class="big-emoji">✅</div><p class="lead">Tu as joué cette semaine !</p>
+      <p class="muted">Résultats ${esc(dayHour(w.closes_at))}, dans ${until(w.closes_at)}.</p>`;
+  } else if(pr.done > 0 || pr.pending){
+    main = `<p class="lead">Tu t'es arrêté à la question ${pr.done + (pr.pending ? 1 : 0)} / ${total}.</p>
+      ${pr.pending ? `<p class="muted small">⚠️ Le chrono de la question en cours a continué de tourner.</p>` : ""}
+      <button class="btn" data-act="play">Reprendre</button>`;
+  } else {
+    main = `<p class="lead">${total} questions · ${st.rules.seconds} s chacune</p>
+      <button class="btn" data-act="intro">Jouer<small>Une seule tentative, pas de retour en arrière</small></button>`;
+  }
+  render(`<main class="wrap">
+    <header class="top"><div class="logo sm">Quiz<span>Hebdo</span></div><span class="muted small">${esc(st.me.pseudo)} · <button class="link" data-act="logout">déconnexion</button></span></header>
+    ${open ? st.duels_todo.map(d => `<section class="card duelcard"><p class="lead">⚔️ <b>${esc(d.from)}</b> te défie en duel !</p>
+      <p class="muted small">Une question moyenne, 15 s. Si un seul de vous deux trouve, il gagne 2 pts. Sans réponse avant la clôture, ça compte comme faux.</p>
+      <button class="btn" data-act="duelopen" data-v="${d.id}">Relever le défi</button></section>`).join("") : ""}
+    <section class="card" style="text-align:center;align-items:center">
+      <h3>${esc(weekLabel(w.start))}</h3>
+      ${main}
+      <div class="stats" style="justify-content:center">
+        <span class="stat">👥 <b>${st.played}</b> / ${st.players} ont joué</span>
+        ${w.status === "open" ? `<span class="stat">Clôture ${esc(dayHour(w.closes_at))}</span>` : ""}
+      </div>
+    </section>
+    ${canDuel ? `<button class="btn ghost" data-act="duelpick">⚔️ Lancer un duel<small>Bonus : utilise 1 de tes ${st.bonus_left} bonus restant${st.bonus_left > 1 ? "s" : ""}</small></button>` : ""}
+    ${st.last_results ? `<button class="btn ghost" data-act="results">🏆 Derniers résultats<small>${esc(weekLabel(st.last_results))}</small></button>` : ""}
+    <button class="btn ghost" data-act="month">📅 Classement du mois & badges</button>
+    <details class="card"><summary>📜 Règles du jeu</summary>${rulesHtml(st)}</details>
+    ${S.duelPick ? `<div class="overlay"><div class="card">
+      <h2>⚔️ Qui veux-tu défier ?</h2>
+      <p class="muted small">Ta question de duel s'affiche <b>tout de suite</b> (15 s). Ton adversaire aura la même. Si un seul de vous deux trouve, il gagne 2 pts ; sinon personne.</p>
+      ${st.others.map(o => `<button class="btn ghost" data-act="duelstart" data-v="${esc(o.id)}">${esc(o.pseudo)}</button>`).join("")}
+      <button class="btn" data-act="duelcancel">Annuler</button>
+    </div></div>` : ""}
+  </main>`);
+}
+function rulesHtml(st){
+  const r = st.rules;
+  return `<div class="rules">
+    <span>📆 Un nouveau quiz chaque <b>${esc(dayHour(st.week.opens_at))}</b>, clôture le <b>${esc(dayHour(st.week.closes_at))}</b>. Les résultats tombent à la clôture.</span>
+    <span>❓ <b>10 questions</b> (3 faciles, 4 moyennes, 3 difficiles), <b>${r.seconds} secondes</b> chacune. Une seule tentative, pas de retour en arrière : le chrono démarre dès que la question s'affiche.</span>
+    <span>⭐ Facile = 1 pt · Moyen = 2 pts · Difficile = 3 pts. En cas d'égalité, le plus rapide gagne.</span>
+    <span>🪤 Questions faciles : 5e case « Pas de bonne réponse ». Parfois, c'est elle la bonne.</span>
+    <span>🎁 <b>${r.bonus} bonus par semaine</b>, au choix parmi les 5, <b>chacun une seule fois</b>, à activer avant de répondre :</span>
+    <span>· <b>×2</b> double tes points sur la question.</span>
+    <span>· <b>50/50</b> retire 2 mauvaises réponses.</span>
+    <span>· <b>🦹 Voleur</b> : tu prends les points d'un joueur sur cette question (et il les perd). <b>Un seul vol par victime et par semaine</b> : si quelqu'un l'a déjà volé avant toi, ton bonus est perdu. Tu ne le découvres qu'aux résultats !</span>
+    <span>· <b>👻 Invisibilité</b> : personne ne peut te voler sur cette question.</span>
+    <span>· <b>⚔️ Duel</b> (depuis l'accueil) : tu défies un joueur sur une question moyenne surprise, en plus des 10. Si un seul de vous deux trouve, il gagne <b>2 pts</b>. Si vous trouvez tous les deux, ou aucun, personne ne marque. Ne pas répondre avant la clôture compte comme faux.</span>
+    <span>🏆 Classement chaque semaine. Le meilleur total du mois remporte le <b>badge du mois</b>.</span>
+  </div>`;
+}
+function errorScreen(msg){
+  render(`<main class="wrap center"><div class="big-emoji">😕</div><p class="lead">${esc(msg)}</p><button class="btn" data-act="home">Réessayer</button></main>`);
+}
+
+/* =====================================================================
+   JEU
+   ===================================================================== */
+function intro(){
+  render(`<main class="wrap center">
+    <div class="big-emoji">🎯</div>
+    <p class="lead">Prêt ?</p>
+    <div class="card" style="text-align:left">${rulesHtml(S.st)}</div>
+    <button class="btn" data-act="play">C'est parti !</button>
+    <button class="link" data-act="home">Plus tard</button>
+  </main>`);
+}
+async function nextQ(){
+  if(S.busy) return;
+  S.busy = true; loading("Question suivante…");
+  try{
+    const q = await rpc("qz_next", {p_token:S.token});
+    S.busy = false;
+    if(q.done) return doneScreen();
+    showQ(q);
+  }catch(e){ S.busy = false; errorScreen(e.message); }
+}
+function showQ(q){
+  clearInterval(S.cd);
+  S.q = q; S.stealOpen = false;
+  S.end = performance.now() + q.remaining_ms;
+  renderQ(); vibrate(30);
+  S.cd = setInterval(tick, 200);
+}
+function tick(){
+  const left = Math.max(0, S.end - performance.now());
+  const n = document.getElementById("tn"), b = document.getElementById("tb");
+  if(n){ n.textContent = Math.ceil(left / 1000); n.classList.toggle("low", left < 5000); }
+  if(b) b.style.width = (left / (S.q.seconds * 1000) * 100) + "%";
+  if(left <= 0){ clearInterval(S.cd); if(S.q && !S.busy) submit(null); }
+}
+function renderQ(){
+  const q = S.q, L = LEVELS[q.difficulty];
+  const rm = new Set(q.fifty || []);
+  const on = {x2:q.x2, fifty:!!q.fifty, steal:!!q.steal, invis:q.invis};
+  const used = new Set(q.bonus_used || []);
+  const bb = k => `<button class="bon ${on[k]?"on":""}" data-act="bonus" data-v="${k}" ${on[k] || used.has(k) || q.bonus_left <= 0 || S.busy || (k === "steal" && !q.others.length) ? "disabled" : ""}>${BONUS[k]}</button>`;
+  const usedElsewhere = [...used].filter(k => !on[k]).map(k => BONUS[k]);
+  const notes = [q.x2 ? "×2 activé" : "", q.steal ? "🦹 Tu tentes de voler " + esc(q.steal) : "", q.invis ? "👻 Tu es invisible sur cette question" : ""].filter(Boolean);
+  render(`<main class="pq">
+    <header class="pbar"><span class="pill">${q.duel ? "⚔️ Duel" : esc(q.theme)}</span>${q.duel ? `<span>contre <b>${esc(q.vs)}</b></span>` : `<span class="lvl l${q.difficulty}">${L.stars} ${pts(q.difficulty)}</span><span>${q.pos}/${q.total}</span>`}<span id="tn" class="timer"></span></header>
+    <div class="tbar"><i id="tb"></i></div>
+    ${q.duel ? `<p class="muted small" style="text-align:center">${esc(q.theme)} · ★★ · le seul qui trouve gagne 2 pts</p>` : ""}
+    <p class="pqtext">${esc(q.text)}</p>
+    ${q.duel ? "" : `<div class="bonbar">${bb("x2")}${bb("fifty")}${bb("steal")}${bb("invis")}</div>
+    <div class="bonleft">${q.bonus_left > 0 ? `${q.bonus_left} bonus restant${q.bonus_left > 1 ? "s" : ""} cette semaine${usedElsewhere.length ? " · déjà utilisé : " + usedElsewhere.join(", ") : ""}` : "Plus de bonus cette semaine"}</div>`}
+    ${notes.length ? `<p class="note">${notes.join("<br>")}</p>` : ""}
+    <div class="pgrid ${q.options.length > 4 ? "five" : ""}">${q.options.map((o,i) => `<button class="pbtn c${i} ${rm.has(i)?"gone":""}" data-act="pick" data-v="${i}" ${rm.has(i)?"disabled":""}><span class="shape">${SHAPES[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+    ${S.stealOpen ? `<div class="overlay"><div class="card">
+      <h2>🦹 Qui veux-tu voler ?</h2>
+      <p class="muted small">Tu prends ses points sur cette question. S'il a déjà été volé cette semaine, ton bonus est perdu.</p>
+      ${q.others.map(o => `<button class="btn ghost" data-act="steal" data-v="${esc(o.id)}">${esc(o.pseudo)}</button>`).join("")}
+      <button class="btn" data-act="stealcancel">Annuler</button>
+    </div></div>` : ""}
+  </main>`);
+  tick();
+}
+async function useBonus(kind, target = null){
+  if(S.busy || !S.q) return;
+  S.busy = true; renderQ();
+  try{
+    const q = await rpc("qz_bonus", {p_token:S.token, p_pos:S.q.pos, p_kind:kind, p_target:target});
+    S.busy = false;
+    const end = S.end; S.q = q; S.end = end;   // on garde le chrono local
+    vibrate(25); renderQ();
+  }catch(e){ S.busy = false; toast(e.message); renderQ(); }
+}
+async function submit(choice){
+  if(S.busy || !S.q) return;
+  S.busy = true; clearInterval(S.cd);
+  const q = S.q;
+  try{
+    const r = q.duel ? await rpc("qz_duel_answer", {p_token:S.token, p_id:q.id, p_choice:choice})
+                     : await rpc("qz_answer", {p_token:S.token, p_pos:q.pos, p_choice:choice});
+    S.busy = false; S.q = null;
+    q.duel ? afterDuel(q, choice, r) : afterAnswer(q, choice, r);
+  }catch(e){ S.busy = false; toast(e.message); if(S.q) { renderQ(); S.cd = setInterval(tick, 200); } }
+}
+function afterAnswer(q, choice, r){
+  vibrate(20);
+  const timeout = r.timeout || choice === null;
+  const extras = [q.x2 ? "×2" : "", q.steal ? "🦹 vol sur " + q.steal : "", q.invis ? "👻 invisible" : ""].filter(Boolean).join(" · ");
+  render(`<main class="wrap center">
+    ${timeout ? `<div class="big-emoji">⏰</div><p class="lead">Temps écoulé !</p>`
+              : `<div class="chosen c${choice}">${SHAPES[choice]}&nbsp; ${esc(q.options[choice])}</div><p class="lead">Réponse enregistrée 👍</p>`}
+    ${extras ? `<p class="muted">${esc(extras)}</p>` : ""}
+    <p class="muted small">Verdict à la clôture, ${esc(dayHour(S.st.week.closes_at))}.</p>
+    ${r.last ? `<button class="btn" data-act="play">Terminer</button>`
+             : `<button class="btn" data-act="play">Question ${q.pos + 1} / ${q.total} →<small>Le chrono démarre à l'affichage</small></button>`}
+  </main>`);
+}
+function afterDuel(q, choice, r){
+  vibrate(20);
+  const timeout = r.timeout || choice === null;
+  render(`<main class="wrap center">
+    ${timeout ? `<div class="big-emoji">⏰</div><p class="lead">Temps écoulé !</p>`
+              : `<div class="chosen c${choice}">${SHAPES[choice]}&nbsp; ${esc(q.options[choice])}</div><p class="lead">Réponse de duel enregistrée ⚔️</p>`}
+    <p class="muted">${q.role === "challenger" ? `À ${esc(q.vs)} de jouer maintenant !` : `Duel contre ${esc(q.vs)}.`} Verdict à la clôture, ${esc(dayHour(S.st.week.closes_at))}.</p>
+    <button class="btn" data-act="home">Retour à l'accueil</button>
+  </main>`);
+}
+async function duelStart(target){
+  if(S.busy) return;
+  S.busy = true; S.duelPick = false; loading("Préparation du duel…");
+  try{ const d = await rpc("qz_duel_start", {p_token:S.token, p_target:target}); S.busy = false; showQ(d); }
+  catch(e){ S.busy = false; toast(e.message); home(); }
+}
+async function duelOpen(id){
+  if(S.busy) return;
+  S.busy = true; loading("Duel…");
+  try{
+    const d = await rpc("qz_duel_open", {p_token:S.token, p_id:Number(id)});
+    S.busy = false;
+    if(d.expired){ toast("Temps écoulé pour ce duel."); return home(); }
+    showQ(d);
+  }catch(e){ S.busy = false; toast(e.message); home(); }
+}
+function doneScreen(){
+  render(`<main class="wrap center">
+    <div class="big-emoji">🎉</div>
+    <p class="lead">C'est dans la boîte !</p>
+    <p class="muted">Tes réponses sont enregistrées. Le classement, les bonnes réponses et le résultat des vols tombent ${esc(dayHour(S.st.week.closes_at))}.</p>
+    <button class="btn" data-act="home">Retour à l'accueil</button>
+  </main>`);
+}
+
+/* =====================================================================
+   RÉSULTATS DE LA SEMAINE
+   ===================================================================== */
+async function results(week = null){
+  clearInterval(S.cd); loading();
+  let r;
+  try{ r = await rpc("qz_results", {p_token:S.token, p_week:week}); }catch(e){ return errorScreen(e.message); }
+  if(r.none) return render(`<main class="wrap center"><div class="big-emoji">🕰️</div><p class="lead">Pas encore de résultats.</p><p class="muted">Les premiers arrivent à la clôture du quiz.</p><button class="btn" data-act="home">Retour</button></main>`);
+  const meId = S.st && S.st.me.id;
+  const rk = r.ranking, top = rk.slice(0,3);
+  const mine = rk.find(x => x.id === meId);
+  const pod = (p, cls, n) => p ? `<div class="pod ${cls}"><span class="nm">${esc(p.pseudo)}</span><span class="ps">${pts(p.total)}</span><div class="blk">${n}</div></div>` : `<div class="pod ${cls}"></div>`;
+  const detail = p => [p.correct + "/10 bonnes", p.stolen_in ? `+${p.stolen_in} volés 🦹` : "", p.stolen_out ? `−${p.stolen_out} perdus 💸` : "", p.duel_pts ? `+${p.duel_pts} duel ⚔️` : ""].filter(Boolean).join(" · ");
+  const duels = (r.duels || []).map(d => {
+    const v = d.winner ? `<b>${esc(d.winner)}</b> gagne +${pts(d.points)}` : (d.ch_correct ? "égalité, les deux ont trouvé" : "égalité, personne n'a trouvé");
+    const ans = (n, c, ok) => `${esc(n)} : ${c === null ? "⏰ pas de réponse" : esc(c)} ${ok ? "✓" : "✗"}`;
+    return `⚔️ ${esc(d.challenger)} défie ${esc(d.opponent)} → ${v}<br><span class="muted small">« ${esc(d.text)} » ✅ ${esc(d.answer)}<br>${ans(d.challenger, d.ch_choice, d.ch_correct)} · ${ans(d.opponent, d.op_choice, d.op_correct)}</span>`;
+  });
+  const ev = r.steals.map(s => {
+    const q = "Q" + s.pos;
+    if(s.outcome === "ok") return `🦹 ${esc(s.thief)} vole ${pts(s.amount)} à ${esc(s.victim)} (${q})`;
+    if(s.outcome === "invis") return `👻 ${esc(s.victim)} était invisible : le vol de ${esc(s.thief)} échoue (${q})`;
+    if(s.outcome === "already") return `🦹 ${esc(s.thief)} arrive trop tard : ${esc(s.victim)} avait déjà été volé, bonus perdu (${q})`;
+    return `🦹 ${esc(s.thief)} tente de voler ${esc(s.victim)}… qui n'avait rien gagné (${q})`;
+  }).concat(r.x2.map(x => `×2 de ${esc(x.pseudo)} en Q${x.pos} : ${x.ok ? "réussi ✓" : "raté ✗"}`));
+  render(`<main class="wrap">
+    <div class="navrow"><button data-act="results" data-v="${r.prev || ""}" ${r.prev ? "" : "disabled"}>◀</button><h3 class="muted">${esc(weekLabel(r.week))}</h3><button data-act="results" data-v="${r.next || ""}" ${r.next ? "" : "disabled"}>▶</button></div>
+    ${rk.length ? `<div class="podium">${pod(top[1],"p2","2")}${pod(top[0],"p1","👑")}${pod(top[2],"p3","3")}</div>` : `<p class="muted" style="text-align:center">Personne n'a joué cette semaine.</p>`}
+    ${mine ? `<div class="card" style="text-align:center"><p class="lead">Tu finis <b>${ord(mine.rank)}</b> sur ${rk.length} avec <b>${pts(mine.total)}</b></p><p class="muted small">${esc(detail(mine))}</p></div>` : ""}
+    ${rk.length ? `<section class="card"><h2>Classement</h2><ol class="board">${rk.map(p => `<li class="${p.id === meId ? "me" : ""}"><span class="rk">${p.rank === 1 ? "👑" : p.rank}</span><span class="nm">${esc(p.pseudo)}<small>${esc(detail(p))}</small></span><span class="sc">${pts(p.total)}</span></li>`).join("")}</ol></section>` : ""}
+    ${duels.length ? `<section class="card"><h2>Duels</h2><ul class="events">${duels.map(e => `<li>${e}</li>`).join("")}</ul></section>` : ""}
+    ${ev.length ? `<section class="card"><h2>Coups de la semaine</h2><ul class="events">${ev.map(e => `<li>${e}</li>`).join("")}</ul></section>` : ""}
+    <section class="card"><h2>Les réponses</h2><ul class="qrec">${r.questions.map(q => {
+      const m = q.mine, got = m && m.choice === q.correct;
+      const found = q.counts[q.correct] || 0, answered = q.counts.reduce((a,b) => a + b, 0);
+      return `<li class="${m ? (got ? "good" : "bad") : ""}">
+        <span class="meta">Q${q.pos} · ${esc(q.theme)} · <span class="lvl l${q.difficulty}">${LEVELS[q.difficulty].stars}</span></span>
+        <span class="qt">${esc(q.text)}</span>
+        <span>✅ ${q.trap ? `Pas de bonne réponse <span class="muted">(la vraie : ${esc(q.answer)})</span>` : esc(q.options[q.correct])}</span>
+        ${m ? `<span class="muted">Toi : ${m.choice === null ? "⏰ pas de réponse" : esc(q.options[m.choice])}${m.points ? ` · +${pts(m.points)}` : ""}${m.x2 ? " · ×2" : ""}${m.fifty ? " · 50/50" : ""}${m.invis ? " · 👻" : ""}${m.steal ? " · 🦹 " + esc(m.steal) : ""}</span>` : ""}
+        <span class="meta">${found} / ${answered} ont trouvé</span>
+      </li>`; }).join("")}</ul></section>
+    <button class="btn ghost" data-act="home">Retour à l'accueil</button>
+  </main>`);
+}
+
+/* =====================================================================
+   CLASSEMENT DU MOIS & BADGES
+   ===================================================================== */
+async function month(m = null){
+  clearInterval(S.cd); loading();
+  let r;
+  try{ r = await rpc("qz_month", {p_token:S.token, p_month:m}); }catch(e){ return errorScreen(e.message); }
+  const me = S.pseudo;
+  render(`<main class="wrap">
+    <div class="navrow"><button data-act="month" data-v="${r.prev || ""}" ${r.prev ? "" : "disabled"}>◀</button><h3 class="muted">${esc(monthLabel(r.month))}</h3><button data-act="month" data-v="${r.next || ""}" ${r.next ? "" : "disabled"}>▶</button></div>
+    <section class="card" style="text-align:center">
+      ${r.badge ? `<div class="big-emoji">🏅</div><p class="lead">Badge du mois : <b>${esc(r.badge.pseudo || "?")}</b></p><p class="muted">${pts(r.badge.total)}</p>`
+                : `<div class="big-emoji">🏅</div><p class="lead">Badge en jeu</p><p class="muted small">Attribué au meilleur total du mois, une fois sa dernière semaine terminée.</p>`}
+    </section>
+    <section class="card"><h2>Classement du mois</h2>
+      <p class="muted small">${r.weeks} semaine${r.weeks > 1 ? "s" : ""} terminée${r.weeks > 1 ? "s" : ""} (les semaines comptent dans le mois de leur lundi).</p>
+      ${r.ranking.length ? `<ol class="board">${r.ranking.map(p => `<li class="${p.pseudo === me ? "me" : ""}"><span class="rk">${p.rank}</span><span class="nm">${esc(p.pseudo)}<small>${p.weeks} semaine${p.weeks > 1 ? "s" : ""} jouée${p.weeks > 1 ? "s" : ""}${p.wins ? " · " + "👑".repeat(p.wins) : ""}</small></span><span class="sc">${pts(p.total)}</span></li>`).join("")}</ol>`
+                          : `<p class="muted">Pas encore de points ce mois-ci.</p>`}
+    </section>
+    <section class="card"><h2>Palmarès des badges</h2>
+      ${r.hall.length ? `<ul class="events">${r.hall.map(b => `<li class="badge">🏅 ${esc(monthLabel(b.month))} — <b>${esc(b.pseudo || "?")}</b> (${pts(b.total)})</li>`).join("")}</ul>` : `<p class="muted">Aucun badge distribué pour l'instant.</p>`}
+    </section>
+    <button class="btn ghost" data-act="home">Retour à l'accueil</button>
+  </main>`);
+}
+
+/* =====================================================================
+   ÉVÉNEMENTS
+   ===================================================================== */
+$app.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if(!b || b.disabled) return;
+  const v = b.dataset.v;
+  switch(b.dataset.act){
+    case "tab": S.tab = v; loginScreen(); break;
+    case "logout": logout(); loginScreen(); break;
+    case "home": home(); break;
+    case "intro": intro(); break;
+    case "play": nextQ(); break;
+    case "pick": submit(Number(v)); break;
+    case "bonus":
+      if(v === "steal"){ S.stealOpen = true; renderQ(); }
+      else useBonus(v);
+      break;
+    case "steal": S.stealOpen = false; useBonus("steal", v); break;
+    case "stealcancel": S.stealOpen = false; renderQ(); break;
+    case "results": results(v || null); break;
+    case "duelpick": S.duelPick = true; homeRender(); break;
+    case "duelcancel": S.duelPick = false; homeRender(); break;
+    case "duelstart": duelStart(v); break;
+    case "duelopen": duelOpen(v); break;
+    case "month": month(v || null); break;
+  }
+});
+// Retour sur l'appli pendant une question : on resynchronise le chrono avec le serveur
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && S.q && !S.busy){
+    const q = S.q; S.q = null; clearInterval(S.cd);
+    q.duel ? duelOpen(q.id) : nextQ();
+  }
+});
+
+/* ---------- démarrage ---------- */
+if(CONFIG.SUPABASE_URL.includes("VOTRE-PROJET")){
+  render(`<main class="wrap center"><div class="big-emoji">🔧</div><p class="lead">Appli pas encore configurée.</p><p class="muted">Renseigne SUPABASE_URL et SUPABASE_KEY en haut du fichier index.html (voir le guide).</p></main>`);
+} else {
+  S.token = store.get("qh_token");
+  S.token ? home() : loginScreen();
+}
+</script>
+</body>
+</html>
