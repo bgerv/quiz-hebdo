@@ -164,12 +164,14 @@ function until(iso){
 }
 
 /* ---------- appels serveur ---------- */
+// On ne garde que « https://xxxx.supabase.co », même si l'URL collée contient /rest/v1/ ou autre chose
+function apiBase(){ try{ return new URL(CONFIG.SUPABASE_URL.trim()).origin; }catch(e){ return CONFIG.SUPABASE_URL.trim().replace(/\/+$/, ""); } }
 async function rpc(fn, body = {}){
   const headers = {"apikey": CONFIG.SUPABASE_KEY, "Content-Type": "application/json"};
   if(!CONFIG.SUPABASE_KEY.startsWith("sb_")) headers.Authorization = "Bearer " + CONFIG.SUPABASE_KEY;
   let res;
   try{
-    res = await fetch(CONFIG.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {method:"POST", headers, body:JSON.stringify(body)});
+    res = await fetch(apiBase() + "/rest/v1/rpc/" + fn, {method:"POST", headers, body:JSON.stringify(body)});
   }catch(e){ throw new Error("Pas de connexion internet. Réessaie."); }
   const data = await res.json().catch(() => null);
   if(!res.ok){
