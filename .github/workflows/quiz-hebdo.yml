@@ -1,0 +1,28 @@
+# Tâche automatique du Quiz Hebdo
+# - dimanche soir : publie les 10 questions de la semaine (ouverture 19h)
+# - vendredi midi : clôture la semaine, calcule le classement et les badges
+# Ces deux passages suffisent aussi à éviter la mise en veille de Supabase (7 jours sans activité).
+# Les heures sont en UTC (Paris = UTC+1 l'hiver, UTC+2 l'été).
+name: Quiz hebdo
+
+on:
+  schedule:
+    - cron: "10 18 * * 0"   # dimanche 19h10 (hiver) / 20h10 (été) à Paris
+    - cron: "10 11 * * 5"   # vendredi 12h10 (hiver) / 13h10 (été) à Paris
+  workflow_dispatch:         # bouton « Run workflow » pour lancer à la main
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mise à jour du quiz
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          AUTH=()
+          case "$SUPABASE_KEY" in sb_*) ;; *) AUTH=(-H "Authorization: Bearer $SUPABASE_KEY") ;; esac
+          curl --fail-with-body -sS -X POST "${SUPABASE_URL%/}/rest/v1/rpc/qz_tick" \
+            -H "apikey: $SUPABASE_KEY" "${AUTH[@]}" \
+            -H "Content-Type: application/json" -d '{}'
+          echo
