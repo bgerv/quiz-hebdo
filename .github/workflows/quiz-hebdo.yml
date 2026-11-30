@@ -1,0 +1,42 @@
+# Tâche automatique du Quiz Hebdo
+# - dimanche soir : publie les 10 questions de la semaine (ouverture 19h)
+# - vendredi midi : clôture la semaine, calcule le classement et les badges
+# Ces deux passages suffisent aussi à éviter la mise en veille de Supabase (7 jours sans activité).
+# Les heures sont en UTC (Paris = UTC+1 l'hiver, UTC+2 l'été).
+name: Quiz hebdo
+
+on:
+  schedule:
+    - cron: "10 18 * * 0"   # dimanche 19h10 (hiver) / 20h10 (été) à Paris
+    - cron: "10 11 * * 5"   # vendredi 12h10 (hiver) / 13h10 (été) à Paris
+  workflow_dispatch:         # bouton « Run workflow » pour lancer à la main
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mise à jour du quiz
+        env:
+          # Valeurs écrites directement : la clé « publishable » est publique par conception
+          # (elle figure déjà dans index.html), aucun secret GitHub n'est nécessaire.
+          SUPABASE_URL: "https://jiwtnquandhoonfjngpk.supabase.co"
+          SUPABASE_KEY: "sb_publishable_zB4-NJUeaNDSzYBud-3rew_k0q10Or_"
+        run: |
+          # Nettoie les secrets (espaces, guillemets, retours à la ligne collés par erreur)
+          URL=$(printf '%s' "$SUPABASE_URL" | tr -d ' "\r\n')
+          KEY=$(printf '%s' "$SUPABASE_KEY" | tr -d ' "\r\n')
+          if [ -z "$URL" ]; then echo "❌ SUPABASE_URL est vide."; exit 1; fi
+          if [ -z "$KEY" ]; then echo "❌ SUPABASE_KEY est vide."; exit 1; fi
+          BASE=$(printf '%s' "$URL" | sed -E 's#^(https?://[^/]+).*#\1#')   # garde seulement https://xxxx.supabase.co
+          case "$BASE" in
+            https://*.supabase.co) ;;
+            *) echo "❌ SUPABASE_URL doit ressembler à https://xxxx.supabase.co (valeur lue : début « ${BASE:0:30} »)."; exit 1 ;;
+          esac
+          AUTH=()
+          case "$KEY" in sb_*) ;; *) AUTH=(-H "Authorization: Bearer $KEY") ;; esac
+          echo "Appel de $BASE/rest/v1/rpc/qz_tick"
+          curl --fail-with-body -sS -X POST "$BASE/rest/v1/rpc/qz_tick" \
+            -H "apikey: $KEY" "${AUTH[@]}" \
+            -H "Content-Type: application/json" -d '{}'
+          echo
+          echo "✅ Quiz à jour"
