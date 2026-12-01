@@ -49,7 +49,9 @@
           <p class="lead">🔔 Rappels sur iPhone</p>
           <p class="muted small">Ajoute d'abord le quiz à ton écran d'accueil : bouton <b>Partager</b> → <b>Sur l'écran d'accueil</b>. Ouvre-le ensuite depuis l'icône : le bouton « Activer les rappels » apparaîtra ici.</p></section>`;
       case "denied": return `<p class="muted small" style="text-align:center">🔕 Les notifications du quiz sont bloquées. Tu peux les réautoriser dans les réglages du téléphone.</p>`;
-      case "on": return `<p class="muted small" style="text-align:center">🔔 Rappels activés sur ce téléphone · <button class="link" data-act="pushoff">désactiver</button></p>`;
+      case "on": return `<div style="text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+          <p class="muted small">🔔 Rappels activés sur ce téléphone · <button class="link" data-act="pushoff">désactiver</button></p>
+          <button class="btn ghost" data-act="pushtest" style="max-width:320px">🔔 Tester les notifications<small>Une notification de test arrive sur ce téléphone</small></button></div>`;
       default: return "";
     }
   }
@@ -89,6 +91,19 @@
     inject();
   }
 
+  // Bouton « Tester » : le serveur envoie une vraie notification à ce compte
+  async function test(){
+    if(P.busy) return;
+    P.busy = true;
+    try{
+      sync();
+      await rpc("qz_push_test", {p_token:S.token});
+      toast("Test envoyé : la notification doit arriver dans quelques secondes.");
+      setTimeout(() => toast("Rien reçu ? Désactive puis réactive les rappels, et mets Chrome « Sans restriction » dans la batterie du téléphone."), 12000);
+    }catch(e){ toast(e.message); }
+    P.busy = false;
+  }
+
   async function off(){
     try{
       if(P.sub){
@@ -114,6 +129,7 @@
     if(!b || b.disabled) return;
     if(b.dataset.act === "pushon") on();
     if(b.dataset.act === "pushoff") off();
+    if(b.dataset.act === "pushtest") test();
   });
 
   init();
