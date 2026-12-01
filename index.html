@@ -260,7 +260,7 @@ function homeRender(){
       <button class="btn" data-act="results">Voir les résultats</button>`;
   } else if(pr.done >= total){
     main = `<div class="big-emoji">✅</div><p class="lead">Tu as joué cette semaine !</p>
-      <p class="muted">Classement ${esc(dayHour(w.closes_at))}, dans ${until(w.closes_at)}.</p>`;
+      <p class="muted">Classement définitif (avec les vols) ${esc(dayHour(w.closes_at))}, dans ${until(w.closes_at)}.</p>`;
   } else if(pr.done > 0 || pr.pending){
     main = `<p class="lead">Tu t'es arrêté à la question ${pr.done + (pr.pending ? 1 : 0)} / ${total}.</p>
       ${pr.pending ? `<p class="muted small">⚠️ Le chrono de la question en cours a continué de tourner.</p>` : ""}
@@ -291,7 +291,8 @@ function homeRender(){
         ${open && st.sonic_on ? `<span class="stat">⚡ Sonic sur <b>${esc(st.sonic_on)}</b></span>` : ""}
       </div>
     </section>
-    ${canBonus("duel") ? `<button class="btn ghost" data-act="duelpick">⚔️ Lancer un duel<small>Bonus : utilise 1 de tes ${st.bonus_left} bonus restant${st.bonus_left > 1 ? "s" : ""}</small></button>` : ""}
+    ${open && w.total &&(st.live || []).some(p => p.done > 0) ? liveHtml(st) : ""}
+    ${canBonus("duel") ?`<button class="btn ghost" data-act="duelpick">⚔️ Lancer un duel<small>Bonus : utilise 1 de tes ${st.bonus_left} bonus restant${st.bonus_left > 1 ? "s" : ""}</small></button>` : ""}
     ${canBonus("sonic") ? `<button class="btn ghost" data-act="sonicpick">⚡ Sonic<small>Un joueur passe à ${st.rules.sonic} s par question · 1 de tes ${st.bonus_left} bonus</small></button>` : ""}
     ${st.last_results ? `<button class="btn ghost" data-act="results">🏆 Derniers résultats<small>${esc(weekLabel(st.last_results))}</small></button>` : ""}
     <button class="btn ghost" data-act="month">📅 Classement du mois & badges</button>
@@ -303,6 +304,17 @@ function homeRender(){
         `Il n'aura plus que <b>${st.rules.sonic} s</b> par question (au lieu de ${st.rules.seconds}) pour toutes les questions qu'il n'a pas encore vues cette semaine. S'il a déjà fini ou s'il est déjà en mode Sonic, tu gardes ton bonus.`,
         "sonicgo", "soniccancel2") : ""}
   </main>`);
+}
+// Classement en direct : points provisoires, sans les vols (appliqués à la clôture du vendredi)
+function liveHtml(st){
+  const total = st.week.total || 10, meId = st.me.id;
+  const state = p => p.done >= total ? "✅ terminé" : p.done ? `en cours · ${p.done}/${total}` : "pas encore joué";
+  return `<section class="card"><h2>📊 Classement en direct</h2>
+    <p class="muted small">Points provisoires : bonnes réponses, ×2 et duels déjà joués. Les vols sont appliqués à la clôture, ${esc(dayHour(st.week.closes_at))}.</p>
+    <ol class="board">${st.live.map(p => `<li class="${p.id === meId ? "me" : ""}"><span class="rk">${p.done ? p.rank : "–"}</span>
+      <span class="nm">${esc(p.pseudo)}<small>${state(p)}${p.done ? ` · ${p.correct} bonne${p.correct > 1 ? "s" : ""}` : ""}${p.duel_pts ? ` · +${p.duel_pts} duel ⚔️` : ""}</small></span>
+      <span class="sc">${pts(p.total)}</span></li>`).join("")}</ol>
+  </section>`;
 }
 function rulesHtml(st){
   const r = st.rules;
@@ -319,7 +331,9 @@ function rulesHtml(st){
     <span>· <b>👻 Invisibilité</b> : personne ne peut te voler sur cette question.</span>
     <span>· <b>⚡ Sonic</b> (pendant une question ou depuis l'accueil) : tu choisis un joueur qui n'aura plus que <b>${r.sonic} s</b> par question pour toutes celles qu'il n'a pas encore vues. Un seul Sonic par victime et par semaine ; s'il a déjà fini ou s'il est déjà visé, ton bonus n'est pas utilisé.</span>
     <span>· <b>⚔️ Duel</b> (depuis l'accueil) : tu défies un joueur sur une question surprise <b>moyenne ou difficile</b>, en plus des 10. Si un seul de vous deux trouve, il gagne <b>2 pts</b> (moyenne) ou <b>3 pts</b> (difficile). Si vous trouvez tous les deux, ou aucun, personne ne marque. Ne pas répondre avant la clôture compte comme faux.</span>
-    <span>🏆 Classement chaque semaine. Le meilleur total du mois remporte le <b>badge du mois</b>.</span>
+    <span>📊 <b>Classement en direct</b> pendant la semaine (points provisoires). Le vendredi à la clôture, il est mis à jour avec les vols et devient définitif.</span>
+    <span>🔔 Une notification prévient tout le monde dès qu'un joueur a fini son quiz, avec son score provisoire.</span>
+    <span>🏆 Le meilleur total du mois remporte le <b>badge du mois</b>.</span>
   </div>`;
 }
 function errorScreen(msg){
@@ -457,7 +471,7 @@ function afterAnswer(q, choice, r){
     ${verdictHtml(q, choice, r)}
     ${gain}
     ${extras ? `<p class="muted">${esc(extras)}</p>` : ""}
-    <p class="muted small">Vols et classement à la clôture, ${esc(dayHour(S.st.week.closes_at))}.</p>
+    <p class="muted small">Vols appliqués à la clôture, ${esc(dayHour(S.st.week.closes_at))}.</p>
     ${r.last ? `<button class="btn" data-act="play">Terminer</button>`
              : `<button class="btn" data-act="play">Question ${q.pos + 1} / ${q.total} →<small>Le chrono démarre à l'affichage</small></button>`}
   </main>`);
@@ -496,7 +510,7 @@ function doneScreen(){
   render(`<main class="wrap center">
     <div class="big-emoji">🎉</div>
     <p class="lead">C'est dans la boîte !</p>
-    <p class="muted">Tes réponses sont enregistrées. Le classement et le résultat des vols tombent ${esc(dayHour(S.st.week.closes_at))}.</p>
+    <p class="muted">Tes réponses sont enregistrées. Tes copains sont prévenus, et tu apparais dans le classement en direct sur l'accueil. Les vols sont appliqués ${esc(dayHour(S.st.week.closes_at))}.</p>
     <button class="btn" data-act="home">Retour à l'accueil</button>
   </main>`);
 }
