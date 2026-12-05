@@ -79,6 +79,8 @@ details summary{cursor:pointer;font-weight:600}
 .bonbar{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .bon{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:9px 1px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer;color:var(--text)}
 .bon.on{background:var(--accent);border-color:var(--accent);color:#1b1433}
+.bon{position:relative}
+.bon .x{position:absolute;top:-7px;right:-5px;width:18px;height:18px;border-radius:50%;background:#1b1433;color:#fff;border:1px solid var(--accent);font-size:10px;line-height:16px;text-align:center}
 .bon[disabled]:not(.on){opacity:.35;cursor:not-allowed}
 .bonleft{text-align:center;font-size:13px;color:var(--muted)}
 .note{text-align:center;color:var(--accent);font-weight:600;font-size:15px}
@@ -145,6 +147,7 @@ const CONFIG = {
 const SHAPES = ["▲","◆","●","■","✕"];
 const LEVELS = {1:{label:"Facile",stars:"★"},2:{label:"Moyen",stars:"★★"},3:{label:"Difficile",stars:"★★★"}};
 const BONUS = {x2:"×2", fifty:"50/50", steal:"🦹 Vol", invis:"👻 Invis.", sonic:"⚡ Sonic", duel:"⚔️ Duel"};
+const UNDO = new Set(["x2", "steal", "invis"]);   // bonus qu'on peut décocher avant de répondre
 const NONE = "Pas de bonne réponse";
 const TZ = "Europe/Paris";
 const $app = document.getElementById("app");
@@ -331,6 +334,7 @@ function rulesHtml(st){
     <span>· <b>👻 Invisibilité</b> : personne ne peut te voler sur cette question.</span>
     <span>· <b>⚡ Sonic</b> (pendant une question ou depuis l'accueil) : tu choisis un joueur qui n'aura plus que <b>${r.sonic} s</b> par question pour toutes celles qu'il n'a pas encore vues. Un seul Sonic par victime et par semaine ; s'il a déjà fini ou s'il est déjà visé, ton bonus n'est pas utilisé.</span>
     <span>· <b>⚔️ Duel</b> (depuis l'accueil) : tu défies un joueur sur une question surprise <b>moyenne ou difficile</b>, en plus des 10. Si un seul de vous deux trouve, il gagne <b>2 pts</b> (moyenne) ou <b>3 pts</b> (difficile). Si vous trouvez tous les deux, ou aucun, personne ne marque. Ne pas répondre avant la clôture compte comme faux.</span>
+    <span>↩️ Tu peux <b>décocher ×2, Voleur ou Invisibilité</b> tant que tu n'as pas répondu : le bonus t'est rendu. 50/50, Sonic et Duel sont définitifs.</span>
     <span>📊 <b>Classement en direct</b> pendant la semaine (points provisoires). Le vendredi à la clôture, il est mis à jour avec les vols et devient définitif.</span>
     <span>🔔 Une notification prévient tout le monde dès qu'un joueur a fini son quiz, avec son score provisoire.</span>
     <span>🏆 Le meilleur total du mois remporte le <b>badge du mois</b>.</span>
@@ -382,10 +386,14 @@ function renderQ(){
   const rm = new Set(q.fifty || []);
   const on = {x2:q.x2, fifty:!!q.fifty, steal:!!q.steal, invis:q.invis, sonic:!!q.sonic_on};
   const used = new Set(q.bonus_used || []);
-  const bb = k => `<button class="bon ${on[k]?"on":""}" data-act="bonus" data-v="${k}" ${on[k] || used.has(k) || q.bonus_left <= 0 || S.busy || ((k === "steal" || k === "sonic") && !q.others.length) ? "disabled" : ""}>${BONUS[k]}</button>`;
+  // Un bonus actif annulable (×2, Voleur, Invisibilité) reste cliquable : un 2e appui le décoche et le rend
+  const bb = k => on[k] && UNDO.has(k)
+    ? `<button class="bon on" data-act="unbonus" data-v="${k}" ${S.busy ? "disabled" : ""} title="Annuler ce bonus">${BONUS[k]}<span class="x">✕</span></button>`
+    : `<button class="bon ${on[k]?"on":""}" data-act="bonus" data-v="${k}" ${on[k] || used.has(k) || q.bonus_left <= 0 || S.busy || ((k === "steal" || k === "sonic") && !q.others.length) ? "disabled" : ""}>${BONUS[k]}</button>`;
   const usedElsewhere = [...used].filter(k => !on[k]).map(k => BONUS[k]);
   const notes = [q.x2 ? "×2 activé" : "", q.steal ? "🦹 Tu tentes de voler " + esc(q.steal) : "", q.invis ? "👻 Tu es invisible sur cette question" : "",
-                 !q.duel && q.sonic_by && q.seconds < baseSeconds() ? `⚡ ${esc(q.sonic_by)} t'a mis en mode Sonic : ${q.seconds} s par question` : ""].filter(Boolean);
+                 !q.duel && q.sonic_by && q.seconds < baseSeconds() ? `⚡ ${esc(q.sonic_by)} t'a mis en mode Sonic : ${q.seconds} s par question` : "",
+                 q.x2 || q.steal || q.invis ? `<span class="muted">Appuie sur ✕ pour annuler un bonus avant de répondre.</span>` : ""].filter(Boolean);
   const pickOverlay = (title, text, act, cancel) => `<div class="overlay"><div class="card">
       <h2>${title}</h2>
       <p class="muted small">${text}</p>
@@ -414,6 +422,18 @@ async function useBonus(kind, target = null){
     S.busy = false;
     const end = S.end; S.q = q; S.end = end;   // on garde le chrono local
     vibrate(25); renderQ();
+  }catch(e){ S.busy = false; toast(e.message); renderQ(); }
+}
+// Décocher un bonus (×2, Voleur, Invisibilité) avant de répondre : il est rendu
+async function cancelBonus(kind){
+  if(S.busy || !S.q) return;
+  S.busy = true; renderQ();
+  try{
+    const q = await rpc("qz_bonus_cancel", {p_token:S.token, p_pos:S.q.pos, p_kind:kind});
+    S.busy = false;
+    const end = S.end; S.q = q; S.end = end;   // on garde le chrono local
+    toast(`${BONUS[kind]} annulé : bonus rendu`);
+    vibrate(15); renderQ();
   }catch(e){ S.busy = false; toast(e.message); renderQ(); }
 }
 // Sonic : utilisable pendant une question (le chrono continue) ou depuis l'accueil
@@ -608,6 +628,7 @@ $app.addEventListener("click", e => {
       else if(v === "sonic"){ S.sonicOpen = true; renderQ(); }
       else useBonus(v);
       break;
+    case "unbonus": cancelBonus(v); break;
     case "steal": S.stealOpen = false; useBonus("steal", v); break;
     case "stealcancel": S.stealOpen = false; renderQ(); break;
     case "sonic": S.sonicOpen = false; useSonic(v); break;
