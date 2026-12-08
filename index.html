@@ -293,7 +293,8 @@ function homeRender(){
   const picker = (title, text, act, cancel) => `<div class="overlay"><div class="card">
       <h2>${title}</h2>
       <p class="muted small">${text}</p>
-      ${st.others.map(o => `<button class="btn ghost" data-act="${act}" data-v="${esc(o.id)}">${esc(o.pseudo)}</button>`).join("")}
+      ${st.others.map(o => { const full = act === "duelstart" && (o.duels_in || 0) >= (st.rules.duel_max || 2);
+        return `<button class="btn ghost" data-act="${act}" data-v="${esc(o.id)}" ${full ? "disabled" : ""}>${esc(o.pseudo)}${full ? `<small>déjà défié ${o.duels_in} fois cette semaine</small>` : ""}</button>`; }).join("")}
       <button class="btn" data-act="${cancel}">Annuler</button>
     </div></div>`;
   const tab = S.homeTab || "play";
@@ -327,7 +328,8 @@ function homeRender(){
         ${open && st.sonic_on ? `<span class="stat">⚡ Sonic sur <b>${esc(st.sonic_on)}</b></span>` : ""}
       </div>
     </section>
-    ${canBonus("duel") ?`<button class="btn ghost" data-act="duelpick">⚔️ Lancer un duel<small>Bonus : utilise 1 de tes ${st.bonus_left} bonus restant${st.bonus_left > 1 ? "s" : ""}</small></button>` : ""}
+    ${open && !st.duel_sent && st.others.length ? `<button class="btn ghost" data-act="duelpick">⚔️ Lancer ton duel de la semaine<small>Gratuit · 1 par semaine, en plus de tes bonus</small></button>`
+      : open && st.duel_sent ? `<p class="muted small" style="text-align:center">⚔️ Duel de la semaine lancé contre <b>${esc(st.duel_sent)}</b></p>` : ""}
     ${canBonus("sonic") ? `<button class="btn ghost" data-act="sonicpick">⚡ Sonic<small>Un joueur passe à ${st.rules.sonic} s par question · 1 de tes ${st.bonus_left} bonus</small></button>` : ""}`;
   }
   render(`<main class="wrap tabbed">
@@ -335,7 +337,7 @@ function homeRender(){
     ${body}
     <nav class="tabbar">${tabs.map(([k, ic, label, dot]) => `<button class="${k === tab ? "on" : ""}" data-act="htab" data-v="${k}"><span class="ic">${ic}${dot ? `<i class="dot"></i>` : ""}</span>${label}</button>`).join("")}</nav>
     ${S.duelPick ? picker("⚔️ Qui veux-tu défier ?",
-        `Ta question de duel (moyenne ou difficile) s'affiche <b>tout de suite</b> (${st.rules.seconds} s). Ton adversaire aura la même. Si un seul de vous deux trouve, il gagne 2 pts (moyenne) ou 3 pts (difficile) ; sinon personne.`,
+        `Gratuit, 1 duel par semaine. Ta question (moyenne ou difficile, jamais vue par vous deux) s'affiche <b>tout de suite</b> (${st.rules.seconds} s). Ton adversaire aura la même. Si un seul de vous deux trouve, il gagne 2 pts (moyenne) ou 3 pts (difficile) ; sinon personne. Chaque joueur peut être défié ${st.rules.duel_max || 2} fois maximum par semaine.`,
         "duelstart", "duelcancel") : ""}
     ${S.sonicPick ? picker("⚡ Qui mets-tu en mode Sonic ?",
         `Il n'aura plus que <b>${st.rules.sonic} s</b> par question (au lieu de ${st.rules.seconds}) pour toutes les questions qu'il n'a pas encore vues cette semaine. S'il a déjà fini ou s'il est déjà en mode Sonic, tu gardes ton bonus.`,
@@ -402,14 +404,14 @@ function rulesHtml(st){
     <span>⭐ Facile = 1 pt · Moyen = 2 pts · Difficile = 3 pts. En cas d'égalité, le plus rapide gagne.</span>
     <span>🎁 <b>Thème du gagnant</b> : le gagnant de la semaine choisit un thème (avant dimanche midi). La semaine suivante, <b>2 questions bonus</b> sur ce thème (1 moyenne + 1 difficile, <b>1 pt chacune</b>) s'ajoutent aux 10, pour tout le monde.</span>
     <span>🪤 Questions faciles : 5e case « Pas de bonne réponse ». Parfois, c'est elle la bonne.</span>
-    <span>🎁 <b>${r.bonus} bonus par semaine</b>, au choix parmi les 6, <b>chacun une seule fois</b> :</span>
+    <span>🎁 <b>${r.bonus} bonus par semaine</b>, au choix parmi les 5, <b>chacun une seule fois</b> :</span>
     <span>· <b>×2</b> double tes points sur la question.</span>
     <span>· <b>50/50</b> retire 2 mauvaises réponses.</span>
     <span>· <b>🦹 Voleur</b> : tu prends les points d'un joueur sur cette question (et il les perd). <b>Un seul vol par victime et par semaine</b> : si quelqu'un l'a déjà volé avant toi, ton bonus est perdu. Tu ne le découvres qu'aux résultats !</span>
     <span>· <b>👻 Invisibilité</b> : personne ne peut te voler sur cette question.</span>
     <span>· <b>⚡ Sonic</b> (pendant une question ou depuis l'accueil) : tu choisis un joueur qui n'aura plus que <b>${r.sonic} s</b> par question pour toutes celles qu'il n'a pas encore vues. Un seul Sonic par victime et par semaine ; s'il a déjà fini ou s'il est déjà visé, ton bonus n'est pas utilisé.</span>
-    <span>· <b>⚔️ Duel</b> (depuis l'accueil) : tu défies un joueur sur une question surprise <b>moyenne ou difficile</b>, en plus des 10. Si un seul de vous deux trouve, il gagne <b>2 pts</b> (moyenne) ou <b>3 pts</b> (difficile). Si vous trouvez tous les deux, ou aucun, personne ne marque. Ne pas répondre avant la clôture compte comme faux.</span>
-    <span>↩️ Tu peux <b>décocher ×2, Voleur ou Invisibilité</b> tant que tu n'as pas répondu : le bonus t'est rendu. 50/50, Sonic et Duel sont définitifs.</span>
+    <span>↩️ Tu peux <b>décocher ×2, Voleur ou Invisibilité</b> tant que tu n'as pas répondu : le bonus t'est rendu. 50/50 et Sonic sont définitifs.</span>
+    <span>⚔️ <b>Duel</b> : <b>1 par semaine, gratuit</b>, en plus des bonus (onglet Questions). Tu défies un joueur sur une question surprise <b>moyenne ou difficile</b>, en plus des 10, jamais vue par l'un de vous deux. Si un seul de vous deux trouve, il gagne <b>2 pts</b> (moyenne) ou <b>3 pts</b> (difficile). Si vous trouvez tous les deux, ou aucun, personne ne marque. Ne pas répondre avant la clôture compte comme faux. Un joueur peut être défié <b>${r.duel_max || 2} fois maximum</b> par semaine. Le duel est définitif.</span>
     <span>📊 <b>Classement en direct</b> pendant la semaine (points provisoires). Le vendredi à la clôture, il est mis à jour avec les vols et devient définitif.</span>
     <span>🔔 Une notification prévient tout le monde dès qu'un joueur a fini son quiz, avec son score provisoire.</span>
     <span>🏆 Le meilleur total du mois remporte le <b>badge du mois</b>.</span>
@@ -669,7 +671,7 @@ function statsHtml(r){
     ${facts.length ? `<ul class="events">${facts.map(f => `<li>${f}</li>`).join("")}</ul>` : ""}
     ${themes.length ? `<h3>Bonnes réponses par thème</h3><table class="stbl"><tr><th>Thème</th><th>Groupe</th><th>Les meilleurs</th></tr>${themeRows}</table>` : ""}
     ${playerRows ? `<details><summary>Par joueur et par thème</summary><ul class="events">${playerRows}</ul></details>` : ""}
-    ${bonusRows ? `<h3>Bonus utilisés</h3>${top ? `<p class="muted small">${top}</p>` : ""}<ul class="events">${bonusRows}</ul>` : `<p class="muted small">Aucun bonus utilisé cette semaine.</p>`}
+    ${bonusRows ? `<h3>Bonus et duels</h3>${top ? `<p class="muted small">${top}</p>` : ""}<ul class="events">${bonusRows}</ul>` : `<p class="muted small">Aucun bonus ni duel cette semaine.</p>`}
   </section>`;
 }
 async function results(week = null){
