@@ -126,6 +126,15 @@ details summary{cursor:pointer;font-weight:600}
 .qrec .meta{color:var(--muted);font-size:13px}
 .events{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px}
 .events li{background:var(--bg2);border-radius:10px;padding:8px 12px}
+.themecard{border-color:var(--accent)}
+.themecard .row{display:flex;gap:8px}.themecard .row input{flex:1}.themecard .row .btn{width:auto;padding:12px 16px}
+.who{display:flex;flex-wrap:wrap;gap:4px;font-size:13px}
+.who span{background:var(--panel);border-radius:8px;padding:2px 7px}
+.who .ok{color:var(--ok)}.who .ko{color:var(--ko)}
+.stbl{width:100%;border-collapse:collapse;font-size:14px}
+.stbl th,.stbl td{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.stbl td.n{text-align:right;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
 .badge{font-size:15px}
 .duelcard{border-color:var(--accent);text-align:center}
 .soniccard{border-color:#3e7bfa;text-align:center}
@@ -270,6 +279,7 @@ function homeRender(){
       <button class="btn" data-act="play">Reprendre</button>`;
   } else {
     main = `<p class="lead">${total} questions · ${secs} s chacune</p>
+      ${st.week_bonus ? `<p class="muted small">🎁 Dont ${st.week_bonus.n} questions bonus sur « ${esc(st.week_bonus.theme)} », le thème choisi par ${esc(st.week_bonus.by)}</p>` : ""}
       <button class="btn" data-act="intro">Jouer<small>Une seule tentative, pas de retour en arrière</small></button>`;
   }
   const picker = (title, text, act, cancel) => `<div class="overlay"><div class="card">
@@ -285,6 +295,7 @@ function homeRender(){
     ${open ? st.duels_todo.map(d => `<section class="card duelcard"><p class="lead">⚔️ <b>${esc(d.from)}</b> te défie en duel !</p>
       <p class="muted small">Une question ${d.difficulty === 3 ? "difficile" : "moyenne"}, ${st.rules.seconds} s. Si un seul de vous deux trouve, il gagne ${pts(d.difficulty || 2)}. Sans réponse avant la clôture, ça compte comme faux.</p>
       <button class="btn" data-act="duelopen" data-v="${d.id}">Relever le défi</button></section>`).join("") : ""}
+    ${themeCardHtml(st)}
     <section class="card" style="text-align:center;align-items:center">
       <h3>${esc(weekLabel(w.start))}</h3>
       ${main}
@@ -308,6 +319,31 @@ function homeRender(){
         "sonicgo", "soniccancel2") : ""}
   </main>`);
 }
+// Thème du gagnant : le gagnant choisit le thème des 2 questions bonus de la semaine suivante
+function themeCardHtml(st){
+  const t = st.theme_bonus;
+  if(!t) return "";
+  const dl = esc(dayHour(t.deadline));
+  if(t.winner && t.open){
+    return `<section class="card themecard"><p class="lead">🎁 Tu as gagné la semaine !</p>
+      <p class="muted small">Choisis le thème des <b>2 questions bonus</b> de la semaine prochaine (1 moyenne + 1 difficile, 1 pt chacune). Tout le monde les jouera, toi compris. Le thème reste secret jusqu'à l'ouverture. Tu as jusqu'à ${dl}.</p>
+      ${t.theme ? `<p class="note">Ton thème : « ${esc(t.theme)} » ✅ <span class="muted small">(modifiable jusqu'à ${dl})</span></p>` : ""}
+      <div class="row"><input id="themein" maxlength="60" placeholder="ex. : les Simpson, le Tour de France…" value="${esc(t.theme || "")}"><button class="btn" data-act="theme">${t.theme ? "Modifier" : "Valider"}</button></div>
+    </section>`;
+  }
+  if(t.winner && t.theme) return `<section class="card themecard"><p class="lead">🎁 Ton thème : « ${esc(t.theme)} »</p><p class="muted small">${t.ready ? "Les 2 questions bonus sont prêtes" : "Les 2 questions bonus sont en préparation"} : elles arrivent avec le quiz de dimanche.</p></section>`;
+  if(t.winner) return "";
+  return `<section class="card themecard"><p class="muted small" style="text-align:center">🎁 ${t.proposed ? `<b>${esc(t.proposer)}</b> a choisi un thème secret pour les 2 questions bonus de dimanche…` : `<b>${esc(t.winners)}</b> choisit le thème des 2 questions bonus de dimanche (jusqu'à ${dl}).`}</p></section>`;
+}
+async function proposeTheme(){
+  const el = document.getElementById("themein");
+  const v = el ? el.value.trim() : "";
+  if(S.busy) return;
+  if(v.length < 2) return toast("Écris un thème (2 caractères minimum).");
+  S.busy = true;
+  try{ S.st.theme_bonus = await rpc("qz_theme_propose", {p_token:S.token, p_theme:v}); S.busy = false; vibrate(25); toast("🎁 Thème enregistré !"); homeRender(); }
+  catch(e){ S.busy = false; toast(e.message); }
+}
 // Classement en direct : points provisoires, sans les vols (appliqués à la clôture du vendredi)
 function liveHtml(st){
   const total = st.week.total || 10, meId = st.me.id;
@@ -326,6 +362,7 @@ function rulesHtml(st){
     <span>❓ <b>10 questions</b> (3 faciles, 4 moyennes, 3 difficiles, <b>dans le désordre</b>), <b>${r.seconds} secondes</b> chacune. Une seule tentative, pas de retour en arrière : le chrono démarre dès que la question s'affiche.</span>
     <span>✅ La <b>bonne réponse s'affiche dès que tu as répondu</b>. Les vols et le classement restent secrets jusqu'à la clôture. Pas de spoil aux copains 🤫</span>
     <span>⭐ Facile = 1 pt · Moyen = 2 pts · Difficile = 3 pts. En cas d'égalité, le plus rapide gagne.</span>
+    <span>🎁 <b>Thème du gagnant</b> : le gagnant de la semaine choisit un thème (avant dimanche midi). La semaine suivante, <b>2 questions bonus</b> sur ce thème (1 moyenne + 1 difficile, <b>1 pt chacune</b>) s'ajoutent aux 10, pour tout le monde.</span>
     <span>🪤 Questions faciles : 5e case « Pas de bonne réponse ». Parfois, c'est elle la bonne.</span>
     <span>🎁 <b>${r.bonus} bonus par semaine</b>, au choix parmi les 6, <b>chacun une seule fois</b> :</span>
     <span>· <b>×2</b> double tes points sur la question.</span>
@@ -401,9 +438,10 @@ function renderQ(){
       <button class="btn" data-act="${cancel}">Annuler</button>
     </div></div>`;
   render(`<main class="pq">
-    <header class="pbar"><span class="pill">${q.duel ? "⚔️ Duel" : esc(q.theme)}</span>${q.duel ? `<span>contre <b>${esc(q.vs)}</b></span>` : `<span class="lvl l${q.difficulty}">${L.stars} ${pts(q.difficulty)}</span><span>${q.pos}/${q.total}</span>`}<span id="tn" class="timer"></span></header>
+    <header class="pbar"><span class="pill">${q.duel ? "⚔️ Duel" : (q.bonus_by ? "🎁 " : "") + esc(q.theme)}</span>${q.duel ? `<span>contre <b>${esc(q.vs)}</b></span>` : `<span class="lvl l${q.difficulty}">${L.stars} ${pts(q.pts ?? q.difficulty)}</span><span>${q.pos}/${q.total}</span>`}<span id="tn" class="timer"></span></header>
     <div class="tbar"><i id="tb"></i></div>
     ${q.duel ? `<p class="muted small" style="text-align:center">${esc(q.theme)} · <span class="lvl l${q.difficulty}">${L.stars} ${L.label}</span> · le seul qui trouve gagne ${pts(q.points || q.difficulty)}</p>` : ""}
+    ${q.bonus_by ? `<p class="muted small" style="text-align:center">🎁 Question bonus · thème choisi par ${esc(q.bonus_by)} · ${pts(q.pts || 1)}</p>` : ""}
     <p class="pqtext">${esc(q.text)}</p>
     ${q.duel ? "" : `<div class="bonbar">${bb("x2")}${bb("fifty")}${bb("steal")}${bb("invis")}${bb("sonic")}</div>
     <div class="bonleft">${q.bonus_left > 0 ? `${q.bonus_left} bonus restant${q.bonus_left > 1 ? "s" : ""} cette semaine${usedElsewhere.length ? " · déjà utilisé : " + usedElsewhere.join(", ") : ""}` : "Plus de bonus cette semaine"}${q.sonic_on ? ` · ⚡ Sonic sur ${esc(q.sonic_on)}` : ""}</div>`}
@@ -538,6 +576,64 @@ function doneScreen(){
 /* =====================================================================
    RÉSULTATS DE LA SEMAINE
    ===================================================================== */
+const secFmt = ms => (ms / 1000).toFixed(1).replace(".", ",") + " s";
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+// Qui a répondu quoi à une question (bonnes réponses d'abord, du plus rapide au plus lent)
+function whoHtml(q, list){
+  if(!list || !list.length) return "";
+  return `<div class="who">${list.map(x => x.ok
+    ? `<span class="ok">✓ ${esc(x.p)} · ${secFmt(x.ms || 0)}</span>`
+    : x.c === null ? `<span class="ko">⏰ ${esc(x.p)}</span>`
+    : `<span class="ko">✗ ${esc(x.p)} : ${esc(q.options[x.c])}</span>`).join("")}</div>`;
+}
+// Statistiques de fin de semaine : faits marquants, thèmes, bonus
+function statsHtml(r){
+  const who = r.who || {}, qs = r.questions || [], ts = r.theme_stats || [], bs = r.bonus_stats || [];
+  if(!Object.keys(who).length) return "";
+  // faits marquants
+  const facts = [];
+  let fast = null;
+  for(const q of qs) for(const x of (who[q.pos] || [])) if(x.ok && (!fast || x.ms < fast.ms)) fast = {...x, pos:q.pos};
+  if(fast) facts.push(`⚡ Réponse la plus rapide : <b>${esc(fast.p)}</b> en Q${fast.pos} (${secFmt(fast.ms)})`);
+  const rate = qs.map(q => { const l = who[q.pos] || []; return {q, ok:l.filter(x => x.ok).length, n:l.length}; }).filter(x => x.n);
+  if(rate.length){
+    const worst = rate.reduce((a, b) => b.ok / b.n < a.ok / a.n ? b : a), best = rate.reduce((a, b) => b.ok / b.n > a.ok / a.n ? b : a);
+    facts.push(`💀 Question la plus ratée : Q${worst.q.pos} (${esc(worst.q.theme)}), ${worst.ok}/${worst.n} ont trouvé`);
+    if(best !== worst) facts.push(`🎯 Question la mieux réussie : Q${best.q.pos} (${esc(best.q.theme)}), ${best.ok}/${best.n} ont trouvé`);
+    const traps = {};
+    for(const q of qs) for(const x of (who[q.pos] || [])) if(!x.ok && x.c !== null) { const k = q.pos + "|" + x.c; traps[k] = (traps[k] || 0) + 1; }
+    const tk = Object.entries(traps).sort((a, b) => b[1] - a[1])[0];
+    if(tk && tk[1] > 1){ const [pos, c] = tk[0].split("|"); const q = qs.find(x => x.pos == pos);
+      facts.push(`🪤 Piège de la semaine : « ${esc(q.options[c])} » en Q${pos}, choisi par ${tk[1]} joueurs`); }
+  }
+  // par thème (groupe) + meilleur joueur du thème
+  const th = {};
+  for(const t of ts){ const o = th[t.t] || (th[t.t] = {ok:0, n:0, pl:[]}); o.ok += t.ok; o.n += t.n; o.pl.push(t); }
+  const themes = Object.entries(th).sort((a, b) => b[1].ok / b[1].n - a[1].ok / a[1].n);
+  const bestOf = o => { const m = Math.max(...o.pl.map(x => x.ok / x.n)); return m ? o.pl.filter(x => x.ok / x.n === m).map(x => x.p) : []; };
+  const themeRows = themes.map(([t, o]) => { const b = bestOf(o);
+    return `<tr><td>${esc(t)}<div class="bar"><i style="width:${pct(o.ok, o.n)}%"></i></div></td><td class="n">${pct(o.ok, o.n)} %</td><td class="muted small">${b.length && b.length <= 3 ? "👍 " + b.map(esc).join(", ") : b.length ? "👍 " + b.length + " joueurs" : "—"}</td></tr>`; }).join("");
+  // par joueur et par thème
+  const byP = {};
+  for(const t of ts) (byP[t.p] = byP[t.p] || []).push(t);
+  const playerRows = Object.entries(byP).map(([p, l]) => `<li><b>${esc(p)}</b> · ${l.reduce((a, x) => a + x.ok, 0)}/${l.reduce((a, x) => a + x.n, 0)}<br><span class="muted small">${l.map(x => `${esc(x.t)} ${x.ok}/${x.n}${x.ok === x.n ? " ✓" : x.ok ? "" : " ✗"}`).join(" · ")}</span></li>`).join("");
+  // bonus
+  const cnt = {};
+  for(const b of bs) for(const x of b.b) cnt[x.k] = (cnt[x.k] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${BONUS[k]} : ${n}`).join(" · ");
+  const stealTxt = x => x.outcome === "ok" ? `+${pts(x.amount)}` : x.outcome === "invis" ? "bloqué 👻" : x.outcome === "already" ? "trop tard" : "rien à voler";
+  const bTxt = x => ({
+    x2: `×2 Q${x.pos} ${x.ok ? "✓" : "✗"}`, fifty: `50/50 Q${x.pos} ${x.ok ? "✓" : "✗"}`, invis: `👻 Q${x.pos}`,
+    steal: `🦹 ${esc(x.target)} Q${x.pos} (${stealTxt(x)})`, sonic: `⚡ ${esc(x.target)}`,
+    duel: `⚔️ ${esc(x.target)} (${x.win ? "gagné +" + pts(x.points) : x.tie ? "égalité" : "perdu"})`}[x.k] || x.k);
+  const bonusRows = bs.map(b => `<li><b>${esc(b.p)}</b> : ${b.b.map(bTxt).join(" · ")}</li>`).join("");
+  return `<section class="card"><h2>📊 Stats de la semaine</h2>
+    ${facts.length ? `<ul class="events">${facts.map(f => `<li>${f}</li>`).join("")}</ul>` : ""}
+    ${themes.length ? `<h3>Bonnes réponses par thème</h3><table class="stbl"><tr><th>Thème</th><th>Groupe</th><th>Les meilleurs</th></tr>${themeRows}</table>` : ""}
+    ${playerRows ? `<details><summary>Par joueur et par thème</summary><ul class="events">${playerRows}</ul></details>` : ""}
+    ${bonusRows ? `<h3>Bonus utilisés</h3>${top ? `<p class="muted small">${top}</p>` : ""}<ul class="events">${bonusRows}</ul>` : `<p class="muted small">Aucun bonus utilisé cette semaine.</p>`}
+  </section>`;
+}
 async function results(week = null){
   clearInterval(S.cd); loading();
   let r;
@@ -547,7 +643,7 @@ async function results(week = null){
   const rk = r.ranking, top = rk.slice(0,3);
   const mine = rk.find(x => x.id === meId);
   const pod = (p, cls, n) => p ? `<div class="pod ${cls}"><span class="nm">${esc(p.pseudo)}</span><span class="ps">${pts(p.total)}</span><div class="blk">${n}</div></div>` : `<div class="pod ${cls}"></div>`;
-  const detail = p => [p.correct + "/10 bonnes", p.stolen_in ? `+${p.stolen_in} volés 🦹` : "", p.stolen_out ? `−${p.stolen_out} perdus 💸` : "", p.duel_pts ? `+${p.duel_pts} duel ⚔️` : ""].filter(Boolean).join(" · ");
+  const detail = p => [p.correct + "/" + r.questions.length + " bonnes", p.stolen_in ? `+${p.stolen_in} volés 🦹` : "", p.stolen_out ? `−${p.stolen_out} perdus 💸` : "", p.duel_pts ? `+${p.duel_pts} duel ⚔️` : ""].filter(Boolean).join(" · ");
   const duels = (r.duels || []).map(d => {
     const v = d.winner ? `<b>${esc(d.winner)}</b> gagne +${pts(d.points)}` : (d.ch_correct ? "égalité, les deux ont trouvé" : "égalité, personne n'a trouvé");
     const ans = (n, c, ok) => `${esc(n)} : ${c === null ? "⏰ pas de réponse" : esc(c)} ${ok ? "✓" : "✗"}`;
@@ -568,16 +664,18 @@ async function results(week = null){
     ${mine ? `<div class="card" style="text-align:center"><p class="lead">Tu finis <b>${ord(mine.rank)}</b> sur ${rk.length} avec <b>${pts(mine.total)}</b></p><p class="muted small">${esc(detail(mine))}</p></div>` : ""}
     ${rk.length ? `<section class="card"><h2>Classement</h2><ol class="board">${rk.map(p => `<li class="${p.id === meId ? "me" : ""}"><span class="rk">${p.rank === 1 ? "👑" : p.rank}</span><span class="nm">${esc(p.pseudo)}<small>${esc(detail(p))}</small></span><span class="sc">${pts(p.total)}</span></li>`).join("")}</ol></section>` : ""}
     ${duels.length ? `<section class="card"><h2>Duels</h2><ul class="events">${duels.map(e => `<li>${e}</li>`).join("")}</ul></section>` : ""}
+    ${statsHtml(r)}
     ${ev.length ? `<section class="card"><h2>Coups de la semaine</h2><ul class="events">${ev.map(e => `<li>${e}</li>`).join("")}</ul></section>` : ""}
     <section class="card"><h2>Les réponses</h2><ul class="qrec">${r.questions.map(q => {
       const m = q.mine, got = m && m.choice === q.correct;
       const found = q.counts[q.correct] || 0, answered = q.counts.reduce((a,b) => a + b, 0);
       return `<li class="${m ? (got ? "good" : "bad") : ""}">
-        <span class="meta">Q${q.pos} · ${esc(q.theme)} · <span class="lvl l${q.difficulty}">${LEVELS[q.difficulty].stars}</span></span>
+        <span class="meta">Q${q.pos} · ${q.bonus_by ? "🎁 " : ""}${esc(q.theme)} · <span class="lvl l${q.difficulty}">${LEVELS[q.difficulty].stars}</span> · ${pts(q.pts ?? q.difficulty)}${q.bonus_by ? ` · thème de ${esc(q.bonus_by)}` : ""}</span>
         <span class="qt">${esc(q.text)}</span>
         <span>✅ ${q.trap ? `Pas de bonne réponse <span class="muted">(la vraie : ${esc(q.answer)})</span>` : esc(q.options[q.correct])}</span>
         ${m ? `<span class="muted">Toi : ${m.choice === null ? "⏰ pas de réponse" : esc(q.options[m.choice])}${m.points ? ` · +${pts(m.points)}` : ""}${m.x2 ? " · ×2" : ""}${m.fifty ? " · 50/50" : ""}${m.invis ? " · 👻" : ""}${m.steal ? " · 🦹 " + esc(m.steal) : ""}${m.sonic ? " · ⚡" : ""}</span>` : ""}
         <span class="meta">${found} / ${answered} ont trouvé</span>
+        ${whoHtml(q, (r.who || {})[q.pos])}
       </li>`; }).join("")}</ul></section>
     <button class="btn ghost" data-act="home">Retour à l'accueil</button>
   </main>`);
@@ -642,6 +740,7 @@ $app.addEventListener("click", e => {
     case "duelstart": duelStart(v); break;
     case "duelopen": duelOpen(v); break;
     case "month": month(v || null); break;
+    case "theme": proposeTheme(); break;
   }
 });
 // Retour sur l'appli pendant une question : on resynchronise le chrono avec le serveur
