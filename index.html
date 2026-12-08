@@ -276,6 +276,7 @@ function homeRender(){
   } else if(pr.done > 0 || pr.pending){
     main = `<p class="lead">Tu t'es arrêté à la question ${pr.done + (pr.pending ? 1 : 0)} / ${total}.</p>
       ${pr.pending ? `<p class="muted small">⚠️ Le chrono de la question en cours a continué de tourner.</p>` : ""}
+      ${st.week_bonus && pr.done < total && pr.done + (pr.pending ? 1 : 0) > total - st.week_bonus.n ? `<p class="muted small">🎁 ${st.week_bonus.n} questions bonus sur « ${esc(st.week_bonus.theme)} » (thème choisi par ${esc(st.week_bonus.by)}) t'attendent, 1 pt chacune.</p>` : ""}
       <button class="btn" data-act="play">Reprendre</button>`;
   } else {
     main = `<p class="lead">${total} questions · ${secs} s chacune</p>
