@@ -273,14 +273,15 @@ function homeRender(){
   } else if(pr.done >= total){
     main = `<div class="big-emoji">✅</div><p class="lead">Tu as joué cette semaine !</p>
       <p class="muted">Classement définitif (avec les vols) ${esc(dayHour(w.closes_at))}, dans ${until(w.closes_at)}.</p>`;
+  } else if(st.week_bonus && pr.done >= total - st.week_bonus.n){
+    main = `<div class="big-emoji">✅</div><p class="lead">Tes ${total - st.week_bonus.n} questions sont faites !</p>
+      <p class="muted">Il te reste les bobobobonus, juste au-dessus.</p>`;
   } else if(pr.done > 0 || pr.pending){
-    main = `<p class="lead">Tu t'es arrêté à la question ${pr.done + (pr.pending ? 1 : 0)} / ${total}.</p>
+    main = `<p class="lead">Tu t'es arrêté à la question ${pr.done + (pr.pending ? 1 : 0)} / ${st.week_bonus ? total - st.week_bonus.n : total}.</p>
       ${pr.pending ? `<p class="muted small">⚠️ Le chrono de la question en cours a continué de tourner.</p>` : ""}
-      ${st.week_bonus && pr.done < total && pr.done + (pr.pending ? 1 : 0) > total - st.week_bonus.n ? `<p class="muted small">🎁 ${st.week_bonus.n} questions bonus sur « ${esc(st.week_bonus.theme)} » (thème choisi par ${esc(st.week_bonus.by)}) t'attendent, 1 pt chacune.</p>` : ""}
       <button class="btn" data-act="play">Reprendre</button>`;
   } else {
-    main = `<p class="lead">${total} questions · ${secs} s chacune</p>
-      ${st.week_bonus ? `<p class="muted small">🎁 Dont ${st.week_bonus.n} questions bonus sur « ${esc(st.week_bonus.theme)} », le thème choisi par ${esc(st.week_bonus.by)}</p>` : ""}
+    main = `<p class="lead">${st.week_bonus ? `${total - st.week_bonus.n} questions + ${st.week_bonus.n} bobobobonus` : `${total} questions`} · ${secs} s chacune</p>
       <button class="btn" data-act="intro">Jouer<small>Une seule tentative, pas de retour en arrière</small></button>`;
   }
   const picker = (title, text, act, cancel) => `<div class="overlay"><div class="card">
@@ -296,7 +297,7 @@ function homeRender(){
     ${open ? st.duels_todo.map(d => `<section class="card duelcard"><p class="lead">⚔️ <b>${esc(d.from)}</b> te défie en duel !</p>
       <p class="muted small">Une question ${d.difficulty === 3 ? "difficile" : "moyenne"}, ${st.rules.seconds} s. Si un seul de vous deux trouve, il gagne ${pts(d.difficulty || 2)}. Sans réponse avant la clôture, ça compte comme faux.</p>
       <button class="btn" data-act="duelopen" data-v="${d.id}">Relever le défi</button></section>`).join("") : ""}
-    ${themeCardHtml(st)}
+    ${open && st.week_bonus ? bonusCardHtml(st) : themeCardHtml(st)}
     <section class="card" style="text-align:center;align-items:center">
       <h3>${esc(weekLabel(w.start))}</h3>
       ${main}
@@ -320,21 +321,36 @@ function homeRender(){
         "sonicgo", "soniccancel2") : ""}
   </main>`);
 }
+// Encart « Questions bobobobonus » pendant la semaine : thème, auteur, avancement
+function bonusCardHtml(st){
+  const b = st.week_bonus, total = st.week.total, base = total - b.n, pr = st.progress;
+  const doneB = Math.max(0, pr.done - base);
+  let action;
+  if(pr.done >= total) action = `<p class="note">✅ Faites ! Réponses et stats aux résultats, ${esc(dayHour(st.week.closes_at))}.</p>`;
+  else if(pr.done >= base) action = `<button class="btn" data-act="play">Jouer les bobobobonus<small>${doneB}/${b.n} faite${doneB > 1 ? "s" : ""} · le chrono démarre à l'affichage</small></button>`;
+  else action = `<p class="muted small">🔒 Elles se débloquent après tes ${base} questions (questions ${base + 1} et ${total}).</p>`;
+  return `<section class="card themecard" style="text-align:center;align-items:center">
+    <h2>🎁 Questions bobobobonus</h2>
+    <p class="lead">« ${esc(b.theme)} »</p>
+    <p class="muted small">Thème choisi par <b>${esc(b.by)}</b> · ${b.n} questions (1 moyenne + 1 difficile) · <b>1 pt chacune</b></p>
+    ${action}
+  </section>`;
+}
 // Thème du gagnant : le gagnant choisit le thème des 2 questions bonus de la semaine suivante
 function themeCardHtml(st){
   const t = st.theme_bonus;
   if(!t) return "";
   const dl = esc(dayHour(t.deadline));
   if(t.winner && t.open){
-    return `<section class="card themecard"><p class="lead">🎁 Tu as gagné la semaine !</p>
+    return `<section class="card themecard"><h2>🎁 Questions bobobobonus</h2><p class="lead">Tu as gagné la semaine !</p>
       <p class="muted small">Choisis le thème des <b>2 questions bonus</b> de la semaine prochaine (1 moyenne + 1 difficile, 1 pt chacune). Tout le monde les jouera, toi compris. Le thème reste secret jusqu'à l'ouverture. Tu as jusqu'à ${dl}.</p>
       ${t.theme ? `<p class="note">Ton thème : « ${esc(t.theme)} » ✅ <span class="muted small">(modifiable jusqu'à ${dl})</span></p>` : ""}
       <div class="row"><input id="themein" maxlength="60" placeholder="ex. : les Simpson, le Tour de France…" value="${esc(t.theme || "")}"><button class="btn" data-act="theme">${t.theme ? "Modifier" : "Valider"}</button></div>
     </section>`;
   }
-  if(t.winner && t.theme) return `<section class="card themecard"><p class="lead">🎁 Ton thème : « ${esc(t.theme)} »</p><p class="muted small">${t.ready ? "Les 2 questions bonus sont prêtes" : "Les 2 questions bonus sont en préparation"} : elles arrivent avec le quiz de dimanche.</p></section>`;
+  if(t.winner && t.theme) return `<section class="card themecard"><h2>🎁 Questions bobobobonus</h2><p class="lead">Ton thème : « ${esc(t.theme)} »</p><p class="muted small">${t.ready ? "Les 2 questions bonus sont prêtes" : "Les 2 questions bonus sont en préparation"} : elles arrivent avec le quiz de dimanche.</p></section>`;
   if(t.winner) return "";
-  return `<section class="card themecard"><p class="muted small" style="text-align:center">🎁 ${t.proposed ? `<b>${esc(t.proposer)}</b> a choisi un thème secret pour les 2 questions bonus de dimanche…` : `<b>${esc(t.winners)}</b> choisit le thème des 2 questions bonus de dimanche (jusqu'à ${dl}).`}</p></section>`;
+  return `<section class="card themecard"><h2>🎁 Questions bobobobonus</h2><p class="muted small">${t.proposed ? `<b>${esc(t.proposer)}</b> a choisi un thème secret pour les 2 questions bonus de dimanche…` : `<b>${esc(t.winners)}</b> choisit le thème des 2 questions bonus de dimanche (jusqu'à ${dl}).`}</p></section>`;
 }
 async function proposeTheme(){
   const el = document.getElementById("themein");
@@ -442,7 +458,7 @@ function renderQ(){
     <header class="pbar"><span class="pill">${q.duel ? "⚔️ Duel" : (q.bonus_by ? "🎁 " : "") + esc(q.theme)}</span>${q.duel ? `<span>contre <b>${esc(q.vs)}</b></span>` : `<span class="lvl l${q.difficulty}">${L.stars} ${pts(q.pts ?? q.difficulty)}</span><span>${q.pos}/${q.total}</span>`}<span id="tn" class="timer"></span></header>
     <div class="tbar"><i id="tb"></i></div>
     ${q.duel ? `<p class="muted small" style="text-align:center">${esc(q.theme)} · <span class="lvl l${q.difficulty}">${L.stars} ${L.label}</span> · le seul qui trouve gagne ${pts(q.points || q.difficulty)}</p>` : ""}
-    ${q.bonus_by ? `<p class="muted small" style="text-align:center">🎁 Question bonus · thème choisi par ${esc(q.bonus_by)} · ${pts(q.pts || 1)}</p>` : ""}
+    ${q.bonus_by ? `<p class="muted small" style="text-align:center">🎁 Question bobobobonus · thème choisi par ${esc(q.bonus_by)} · ${pts(q.pts || 1)}</p>` : ""}
     <p class="pqtext">${esc(q.text)}</p>
     ${q.duel ? "" : `<div class="bonbar">${bb("x2")}${bb("fifty")}${bb("steal")}${bb("invis")}${bb("sonic")}</div>
     <div class="bonleft">${q.bonus_left > 0 ? `${q.bonus_left} bonus restant${q.bonus_left > 1 ? "s" : ""} cette semaine${usedElsewhere.length ? " · déjà utilisé : " + usedElsewhere.join(", ") : ""}` : "Plus de bonus cette semaine"}${q.sonic_on ? ` · ⚡ Sonic sur ${esc(q.sonic_on)}` : ""}</div>`}
@@ -671,7 +687,7 @@ async function results(week = null){
       const m = q.mine, got = m && m.choice === q.correct;
       const found = q.counts[q.correct] || 0, answered = q.counts.reduce((a,b) => a + b, 0);
       return `<li class="${m ? (got ? "good" : "bad") : ""}">
-        <span class="meta">Q${q.pos} · ${q.bonus_by ? "🎁 " : ""}${esc(q.theme)} · <span class="lvl l${q.difficulty}">${LEVELS[q.difficulty].stars}</span> · ${pts(q.pts ?? q.difficulty)}${q.bonus_by ? ` · thème de ${esc(q.bonus_by)}` : ""}</span>
+        <span class="meta">Q${q.pos} · ${q.bonus_by ? "🎁 " : ""}${esc(q.theme)} · <span class="lvl l${q.difficulty}">${LEVELS[q.difficulty].stars}</span> · ${pts(q.pts ?? q.difficulty)}${q.bonus_by ? ` · bobobobonus, thème de ${esc(q.bonus_by)}` : ""}</span>
         <span class="qt">${esc(q.text)}</span>
         <span>✅ ${q.trap ? `Pas de bonne réponse <span class="muted">(la vraie : ${esc(q.answer)})</span>` : esc(q.options[q.correct])}</span>
         ${m ? `<span class="muted">Toi : ${m.choice === null ? "⏰ pas de réponse" : esc(q.options[m.choice])}${m.points ? ` · +${pts(m.points)}` : ""}${m.x2 ? " · ×2" : ""}${m.fifty ? " · 50/50" : ""}${m.invis ? " · 👻" : ""}${m.steal ? " · 🦹 " + esc(m.steal) : ""}${m.sonic ? " · ⚡" : ""}</span>` : ""}
