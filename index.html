@@ -51,6 +51,12 @@ input:focus{border-color:var(--accent)}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg2);padding:5px;border-radius:14px}
 .tabs button{border:0;background:transparent;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;color:var(--muted)}
 .tabs button.on{background:var(--accent);color:#1b1433}
+.wrap.tabbed{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(3,1fr);background:rgba(20,17,43,.96);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tabbar button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:12px;cursor:pointer}
+.tabbar button .ic{font-size:22px;line-height:1.1;position:relative}
+.tabbar button.on{color:var(--accent);background:var(--bg2)}
+.tabbar .dot{position:absolute;top:-1px;right:-7px;width:9px;height:9px;border-radius:50%;background:var(--ko);border:2px solid var(--bg)}
 .err{color:var(--ko);font-weight:500}
 .spinner{width:46px;height:46px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -242,7 +248,7 @@ function loginScreen(err = ""){
     }catch(err){ S.busy = false; loginScreen(err.message); }
   });
 }
-function logout(){ S.token = null; store.set("qh_token", null); clearInterval(S.cd); }
+function logout(){ S.token = null; S.homeTab = "play"; store.set("qh_token", null); clearInterval(S.cd); }
 
 /* =====================================================================
    ACCUEIL
@@ -290,9 +296,23 @@ function homeRender(){
       ${st.others.map(o => `<button class="btn ghost" data-act="${act}" data-v="${esc(o.id)}">${esc(o.pseudo)}</button>`).join("")}
       <button class="btn" data-act="${cancel}">Annuler</button>
     </div></div>`;
-  render(`<main class="wrap">
-    <header class="top"><div class="logo sm">Quiz<span>Hebdo</span></div><span class="muted small">${esc(st.me.pseudo)} · <button class="link" data-act="logout">déconnexion</button></span></header>
-    ${open && st.sonic_by && pr.done < total ? `<section class="card soniccard"><p class="lead">⚡ <b>${esc(st.sonic_by)}</b> t'a mis en mode Sonic !</p>
+  const tab = S.homeTab || "play";
+  const todo = open && (st.duels_todo.length > 0 || (w.total && pr.done < total));
+  const tabs = [["play", "🧠", "Questions", todo], ["rank", "🏆", "Classement", false], ["settings", "⚙️", "Paramètres", false]];
+  let body = "";
+  if(tab === "rank"){
+    body = `${open && w.total && (st.live || []).some(p => p.done > 0) ? liveHtml(st)
+        : `<section class="card" style="text-align:center"><h2>📊 Classement en direct</h2><p class="muted small">${open ? "Personne n'a encore joué cette semaine : le classement apparaîtra dès la première partie." : "Pas de quiz en cours. Le classement en direct revient à l'ouverture du prochain quiz."}</p></section>`}
+    ${st.last_results ? `<button class="btn ghost" data-act="results">🏆 Derniers résultats<small>${esc(weekLabel(st.last_results))}</small></button>` : ""}
+    <button class="btn ghost" data-act="month">📅 Classement du mois & badges</button>`;
+  } else if(tab === "settings"){
+    body = `<section class="card" style="text-align:center;align-items:center">
+      <p class="lead">👤 ${esc(st.me.pseudo)}</p>
+      <button class="link" data-act="logout">Se déconnecter</button>
+    </section>
+    <details class="card"><summary>📜 Règles du jeu</summary>${rulesHtml(st)}</details>`;
+  } else {
+    body = `${open && st.sonic_by && pr.done < total ? `<section class="card soniccard"><p class="lead">⚡ <b>${esc(st.sonic_by)}</b> t'a mis en mode Sonic !</p>
       <p class="muted small">Tes prochaines questions : <b>${secs} s</b> chacune au lieu de ${st.rules.seconds}. Accroche-toi !</p></section>` : ""}
     ${open ? st.duels_todo.map(d => `<section class="card duelcard"><p class="lead">⚔️ <b>${esc(d.from)}</b> te défie en duel !</p>
       <p class="muted small">Une question ${d.difficulty === 3 ? "difficile" : "moyenne"}, ${st.rules.seconds} s. Si un seul de vous deux trouve, il gagne ${pts(d.difficulty || 2)}. Sans réponse avant la clôture, ça compte comme faux.</p>
@@ -307,12 +327,13 @@ function homeRender(){
         ${open && st.sonic_on ? `<span class="stat">⚡ Sonic sur <b>${esc(st.sonic_on)}</b></span>` : ""}
       </div>
     </section>
-    ${open && w.total &&(st.live || []).some(p => p.done > 0) ? liveHtml(st) : ""}
     ${canBonus("duel") ?`<button class="btn ghost" data-act="duelpick">⚔️ Lancer un duel<small>Bonus : utilise 1 de tes ${st.bonus_left} bonus restant${st.bonus_left > 1 ? "s" : ""}</small></button>` : ""}
-    ${canBonus("sonic") ? `<button class="btn ghost" data-act="sonicpick">⚡ Sonic<small>Un joueur passe à ${st.rules.sonic} s par question · 1 de tes ${st.bonus_left} bonus</small></button>` : ""}
-    ${st.last_results ? `<button class="btn ghost" data-act="results">🏆 Derniers résultats<small>${esc(weekLabel(st.last_results))}</small></button>` : ""}
-    <button class="btn ghost" data-act="month">📅 Classement du mois & badges</button>
-    <details class="card"><summary>📜 Règles du jeu</summary>${rulesHtml(st)}</details>
+    ${canBonus("sonic") ? `<button class="btn ghost" data-act="sonicpick">⚡ Sonic<small>Un joueur passe à ${st.rules.sonic} s par question · 1 de tes ${st.bonus_left} bonus</small></button>` : ""}`;
+  }
+  render(`<main class="wrap tabbed">
+    <header class="top"><div class="logo sm">Quiz<span>Hebdo</span></div><span class="muted small">${esc(st.me.pseudo)}</span></header>
+    ${body}
+    <nav class="tabbar">${tabs.map(([k, ic, label, dot]) => `<button class="${k === tab ? "on" : ""}" data-act="htab" data-v="${k}"><span class="ic">${ic}${dot ? `<i class="dot"></i>` : ""}</span>${label}</button>`).join("")}</nav>
     ${S.duelPick ? picker("⚔️ Qui veux-tu défier ?",
         `Ta question de duel (moyenne ou difficile) s'affiche <b>tout de suite</b> (${st.rules.seconds} s). Ton adversaire aura la même. Si un seul de vous deux trouve, il gagne 2 pts (moyenne) ou 3 pts (difficile) ; sinon personne.`,
         "duelstart", "duelcancel") : ""}
@@ -735,6 +756,7 @@ $app.addEventListener("click", e => {
     case "tab": S.tab = v; loginScreen(); break;
     case "logout": logout(); loginScreen(); break;
     case "home": home(); break;
+    case "htab": S.homeTab = v; S.duelPick = false; S.sonicPick = false; homeRender(); break;
     case "intro": intro(); break;
     case "play": nextQ(); break;
     case "pick": submit(Number(v)); break;
