@@ -1,17 +1,14 @@
 # Tâche automatique du Quiz Hebdo
-# - dimanche soir : publie les 10 questions (ouverture 19h) + notif « le quiz est ouvert »
-# - jeudi soir    : rappel à ceux qui n'ont pas fini leur quiz ou qui ont un duel en attente
-# - vendredi midi : clôture la semaine, classement, badges + notif « résultats »
-# - toutes les 15 min (7h-23h) : notif « X te défie en duel ! » pour les nouveaux duels
+# L'ouverture (dimanche), le rappel du jeudi et les résultats (vendredi) sont déclenchés par l'horloge
+# de Supabase (pg_cron, voir supabase/09_horloge_supabase.sql) : GitHub lançait ces tâches avec des
+# heures de retard. Ici, il ne reste que :
+# - toutes les 15 min (7h-23h) : secours pour les notifs « X te défie en duel ! » (normalement instantanées)
 # Ces passages évitent aussi la mise en veille de Supabase (7 jours sans activité).
 # Les heures sont en UTC (Paris = UTC+1 l'hiver, UTC+2 l'été). GitHub peut avoir quelques minutes de retard.
 name: Quiz hebdo
 
 on:
   schedule:
-    - cron: "10 18 * * 0"   # dimanche 19h10 (hiver) / 20h10 (été) à Paris
-    - cron: "0 19 * * 4"    # jeudi    20h00 (hiver) / 21h00 (été) à Paris
-    - cron: "10 11 * * 5"   # vendredi 12h10 (hiver) / 13h10 (été) à Paris
     - cron: "*/15 6-22 * * 0-5"  # duels : toutes les 15 min, 7h-23h45 (hiver) / 8h-0h45 (été), dimanche → vendredi
   workflow_dispatch:         # bouton « Run workflow » pour lancer à la main
     inputs:
@@ -61,9 +58,6 @@ jobs:
           INPUT_NOTIF: ${{ inputs.notif }}
         run: |
           case "$EVENT_SCHEDULE" in
-            "10 18 * * 0") KIND=open ;;
-            "0 19 * * 4")  KIND=reminder ;;
-            "10 11 * * 5") KIND=results ;;
             "*/15 6-22 * * 0-5") KIND=duels ;;
             *)             KIND="${INPUT_NOTIF:-aucune}" ;;
           esac
